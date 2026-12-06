@@ -23,6 +23,24 @@ Lo que hay que hacer es llevar el **destino** al mismo estado que la **fuente**,
    - La app termina con **20** pruebas unitarias.
    - Cada microservicio debe pasar `mvn verify` con JaCoCo ≥ 80 %.
 
+## 2b. Orden exacto y cómo no romper nada
+
+**Orden:** M1 → A1 → M2 → A2 → M3 → A3 → M4 → A4 → A5.
+
+**Por qué ese orden:**
+1. **Cada parte del backend (M) va antes de la parte de la app (A) que la usa.** Si se sube la app primero, compila, pero falla al llamar endpoints que todavía no existen.
+2. **Las migraciones del servidor (Flyway) deben llegar en orden de versión.** Cada servicio trae las suyas en una sola parte: autenticación V4 y V5 en M1, protocolos V3 y V4 en M3, instalaciones V4 y V5 en M4. **No muevas una migración a otra parte ni le cambies el número:** Flyway no arranca si encuentra una versión menor sin aplicar.
+3. **La base del teléfono (Room) sube de versión en orden:** v8 en A3; v9 y v10 en A4. Nunca subas A4 antes que A3.
+
+**Después de cada parte:**
+- **M (microservicios):** `mvn -B verify` en el servicio → `git push origin main` → `docker compose up --build -d <servicio>`. Revisa que el log diga `Successfully applied … migration` y que el servicio aparezca en Eureka.
+- **A (app):** `./gradlew testDebugUnitTest installDebug` (20 pruebas) → instalar **sobre la versión anterior, sin borrar datos**, para probar la migración → `git push origin main`.
+- Si algo falla, **no sigas con la parte siguiente**: arréglalo dentro de la misma parte, con un commit nuevo encima. No uses `git push --force` ni reescribas commits que ya están en `main`.
+
+**Nunca:**
+- `docker compose down -v`: borra la base de datos completa.
+- Editar una migración que ya se aplicó: Flyway detecta el cambio (checksum) y no arranca.
+
 ## 3. Preparación (una vez por repo)
 
 ```bash
@@ -88,7 +106,8 @@ Comandos comunes:
 - Modelos: `AU/model/ClienteCrearDTO.java` (reemplaza a `UsuarioRegistroDTO.java`, que se borra con `git rm`), `TecnicoCrearDTO.java`, `UsuarioCreadoDTO.java`, `ContactoTecnicoDTO.java` y `AuthRespuestaDTO.java`.
 - Servicios y excepción: `AU/service/ContactoValidador.java`, `CorreoService.java`, `RecuperacionClaveService.java`, `RutValidador.java` y `AU/exception/CorreoNoEnviadoException.java`.
 - `AU/model/Usuario.java` (campo `debeCambiarClave`).
-- Migración: `autenticacion/src/main/resources/db/migration/V5__agregar_cambio_de_clave_obligatorio.sql`.
+- Migraciones: `autenticacion/src/main/resources/db/migration/V4__crear_solicitudes_de_cuenta.sql` y `V5__agregar_cambio_de_clave_obligatorio.sql`. **Las dos van en M1:** si la V4 se sube después que la V5, Flyway no deja arrancar el servicio. Con la V4 se crea la tabla `solicitud_cuenta`, aunque se use recién en M2.
+- Modelo `AU/model/SolicitudCuenta.java`, que la V4 necesita para que `ddl-auto=validate` no falle (puede venir sin el resto de las solicitudes).
 - Pruebas: `ContactoValidadorTest`, `CorreoServiceTest`, `RecuperacionClaveServiceTest` y `RutValidadorTest`.
 
 **Archivos compartidos (aplicar solo esto):**
@@ -116,10 +135,9 @@ Comandos comunes:
 - Una empresa pide cuenta con `POST /auth/solicitudes`. Límites: 3 por hora por IP y 1 pendiente por RUT o correo; si se pasa, responde 429.
 - El supervisor lista las solicitudes (`GET /usuarios/solicitudes`), las aprueba creando el cliente con `idSolicitud` o las rechaza con motivo (`POST /usuarios/solicitudes/{id}/rechazar`). El rechazo envía un correo.
 
-**Archivos propios:**
-- Modelos: `AU/model/SolicitudCuenta.java`, `SolicitudCuentaCrearDTO.java`, `SolicitudCuentaDTO.java` y `RechazoSolicitudDTO.java`.
+**Archivos propios** (`SolicitudCuenta.java` y la V4 ya vienen de M1):
+- Modelos: `SolicitudCuentaCrearDTO.java`, `SolicitudCuentaDTO.java` y `RechazoSolicitudDTO.java`.
 - `AU/repository/SolicitudCuentaRepository.java`, `AU/service/SolicitudCuentaService.java` y `AU/exception/DemasiadasSolicitudesException.java`.
-- Migración: `autenticacion/src/main/resources/db/migration/V4__crear_solicitudes_de_cuenta.sql`.
 - Pruebas: `SolicitudCuentaServiceTest`.
 
 **Archivos compartidos:** el resto de `UsuarioController`, `UsuarioService`, `AuthController`, `ManejadorExcepciones` (429) y sus pruebas. Además, en `api-gateway/src/main/resources/application.yml` va `trusted-proxies: ".*"`, para que llegue la IP real (`X-Forwarded-For`).
