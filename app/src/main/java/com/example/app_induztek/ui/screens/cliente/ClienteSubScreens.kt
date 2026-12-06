@@ -1,5 +1,7 @@
 package com.example.app_induztek.ui.screens.cliente
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.example.app_induztek.ui.viewmodel.TecnicosAsignados
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AssistChip
@@ -186,6 +188,7 @@ fun ClientePerfilScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -308,12 +311,6 @@ private fun PerfilModoLectura(
                 subtitle = telefono
             )
         }
-
-        PerfilItem(
-            icon = Icons.Default.Security,
-            title = "Nivel de Acceso",
-            subtitle = "P-04 Cliente Empresa (Acceso Seguro Read-Only RN-18)"
-        )
 
         OutlinedButton(
             onClick = onEditar,
