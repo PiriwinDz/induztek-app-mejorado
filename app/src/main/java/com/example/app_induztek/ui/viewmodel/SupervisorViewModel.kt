@@ -40,8 +40,6 @@ data class CrearTecnicoUiState(
     val guardando: Boolean = false,
     val error: String? = null,
     val creadoNombre: String? = null,
-    val correoEnviado: Boolean = false,
-    val claveTemporal: String? = null,
     val correoDestino: String? = null
 )
 
@@ -107,8 +105,6 @@ class SupervisorViewModel(
                         )
                         _crearTecnico.value = CrearTecnicoUiState(
                             creadoNombre = datos.usuario.nombre,
-                            correoEnviado = datos.correoEnviado,
-                            claveTemporal = datos.claveTemporal.takeUnless { datos.correoEnviado },
                             correoDestino = correo
                         )
                     }
@@ -198,4 +194,6 @@ class SupervisorViewModel(
     fun cerrarSesion() {
         session.logout()
     }
+
+    suspend fun descargarFoto(url: String): ByteArray? = repository.descargarFoto(url)
 }

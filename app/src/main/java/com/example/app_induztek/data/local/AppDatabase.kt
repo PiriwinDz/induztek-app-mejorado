@@ -1,5 +1,10 @@
 package com.example.app_induztek.data.local
 
+import com.example.app_induztek.data.local.dao.InspeccionDao
+import com.example.app_induztek.data.local.dao.EmpresaAsignadaDao
+import com.example.app_induztek.data.local.entities.InspeccionEquipoEntity
+import com.example.app_induztek.data.local.entities.InspeccionEntity
+import com.example.app_induztek.data.local.entities.EmpresaAsignadaEntity
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
@@ -38,9 +43,12 @@ import kotlinx.coroutines.launch
         EquipoEntity::class,
         VisitaEntity::class,
         ProtocoloEntity::class,
-        MedicionEntity::class
+        MedicionEntity::class,
+        EmpresaAsignadaEntity::class,
+        InspeccionEntity::class,
+        InspeccionEquipoEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -60,6 +68,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun protocoloDao(): ProtocoloDao
 
     abstract fun medicionDao(): MedicionDao
+
+    abstract fun empresaAsignadaDao(): EmpresaAsignadaDao
+
+    abstract fun inspeccionDao(): InspeccionDao
 
     suspend fun ensureSeeded() {
         withTransaction {
@@ -370,7 +382,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "induztek_database.db"
                     )
-                        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                         .build()
                     INSTANCE = instance
                     scope.launch { instance.ensureSeeded() }

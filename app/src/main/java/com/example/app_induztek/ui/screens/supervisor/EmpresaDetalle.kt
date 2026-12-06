@@ -12,23 +12,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +53,11 @@ import com.example.app_induztek.ui.screens.tecnico.RegistrarInstalacionDialog
 import com.example.app_induztek.ui.viewmodel.EmpresasUiState
 import com.example.app_induztek.ui.viewmodel.EmpresasViewModel
 import com.example.app_induztek.ui.viewmodel.SubestacionUiState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +106,8 @@ fun EmpresaDetalle(estado: EmpresasUiState, viewModel: EmpresasViewModel) {
                         cargando = detalle.guardandoAsignacion || estado.cargando,
                         error = detalle.errorAsignacion,
                         onPedirQuitar = { idPorQuitar = it },
-                        onAsignar = viewModel::asignarTecnico
+                        onAsignar = viewModel::asignarTecnico,
+                        onCambiarFecha = viewModel::cambiarFechaVisita
                     )
                 }
                 item {
@@ -218,7 +227,7 @@ private fun DatoEmpresa(etiqueta: String, valor: String?) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun TecnicosAsignados(
     asignaciones: List<AsignacionDto>,
@@ -227,8 +236,12 @@ private fun TecnicosAsignados(
     cargando: Boolean,
     error: String?,
     onPedirQuitar: (Int) -> Unit,
-    onAsignar: (Int) -> Unit
+    onAsignar: (Int) -> Unit,
+    onCambiarFecha: (Int, LocalDate?) -> Unit
 ) {
+    var idParaFecha by rememberSaveable { mutableStateOf<Int?>(null) }
+    val formatoFecha = remember { DateTimeFormatter.ofPattern("EEEE d MMM", Locale.forLanguageTag("es-CL")) }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -238,17 +251,45 @@ private fun TecnicosAsignados(
             if (asignaciones.isEmpty()) {
                 Text("Sin técnico asignado", color = MaterialTheme.colorScheme.error)
             } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    asignaciones.forEach { asignacion ->
-                        InputChip(
-                            selected = false,
-                            enabled = habilitado,
-                            onClick = { onPedirQuitar(asignacion.idAsignacion) },
-                            label = { Text(asignacion.nombreTecnico) },
-                            trailingIcon = {
-                                Icon(Icons.Default.Close, contentDescription = "Quitar a ${asignacion.nombreTecnico}")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    asignaciones.forEachIndexed { indice, asignacion ->
+                        if (indice > 0) HorizontalDivider()
+                        val fecha = asignacion.fechaVisita?.let { LocalDate.parse(it) }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                asignacion.nombreTecnico,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                fecha?.let { "Visita: ${it.format(formatoFecha)}" } ?: "Sin fecha de visita",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow {
+                                TextButton(
+                                    onClick = { idParaFecha = asignacion.idAsignacion },
+                                    enabled = habilitado
+                                ) {
+                                    Text(if (fecha == null) "Poner fecha" else "Cambiar")
+                                }
+                                if (fecha != null) {
+                                    TextButton(
+                                        onClick = { onCambiarFecha(asignacion.idAsignacion, null) },
+                                        enabled = habilitado
+                                    ) {
+                                        Text("Quitar fecha")
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { onPedirQuitar(asignacion.idAsignacion) },
+                                    enabled = habilitado,
+                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                ) {
+                                    Text("Quitar")
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -272,6 +313,48 @@ private fun TecnicosAsignados(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             error?.let { MensajeError(it) }
+        }
+    }
+
+    asignaciones.firstOrNull { it.idAsignacion == idParaFecha }?.let { asignacion ->
+        val hoyMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val fechasSeleccionables = remember(hoyMillis) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= hoyMillis
+            }
+        }
+        val fechaInicialMillis = asignacion.fechaVisita?.let {
+            LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val selectorFecha = rememberDatePickerState(
+            initialSelectedDateMillis = fechaInicialMillis,
+            selectableDates = fechasSeleccionables
+        )
+        val seleccionMillis = selectorFecha.selectedDateMillis
+
+        DatePickerDialog(
+            onDismissRequest = { idParaFecha = null },
+            confirmButton = {
+                TextButton(
+                    enabled = habilitado && seleccionMillis != null && seleccionMillis >= hoyMillis,
+                    onClick = {
+                        seleccionMillis?.let {
+                            val fecha = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                            idParaFecha = null
+                            onCambiarFecha(asignacion.idAsignacion, fecha)
+                        }
+                    }
+                ) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { idParaFecha = null }, enabled = habilitado) {
+                    Text("Cancelar")
+                }
+            }
+        ) {
+            DatePicker(state = selectorFecha)
         }
     }
 }

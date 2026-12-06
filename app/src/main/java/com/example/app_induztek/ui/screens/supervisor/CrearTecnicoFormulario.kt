@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Email
@@ -143,19 +141,14 @@ fun CrearTecnicoFormulario(
             confirmButton = { TextButton(onClick = onCerrarResultado) { Text("Entendido") } },
             title = { Text("Cuenta creada") },
             text = {
-                if (estado.correoEnviado) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(creadoNombre, fontWeight = FontWeight.Bold)
                     Text("Se envió la contraseña temporal a ${estado.correoDestino.orEmpty()}.")
-                } else {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("No se pudo enviar el correo. Entrega esta contraseña temporal a $creadoNombre:")
-                        estado.claveTemporal?.let {
-                            Text(it, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        }
-                        Text("No se vuelve a mostrar. Podrá cambiarla en su perfil.", style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(
+                        "Al entrar por primera vez deberá crear su propia contraseña.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )

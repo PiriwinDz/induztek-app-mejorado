@@ -89,6 +89,24 @@ object ValidacionInstalaciones {
             observaciones = valores.texto(CampoEquipo.OBSERVACIONES).ifEmpty { null }
         )
 
+    fun filtrarInstalacion(campo: CampoInstalacion, valor: String): String = when (campo) {
+        CampoInstalacion.CODIGO -> FiltrosEntrada.codigo(valor)
+        CampoInstalacion.NOMBRE -> FiltrosEntrada.razonSocial(valor)
+        CampoInstalacion.UBICACION -> FiltrosEntrada.textoLibre(valor, 120)
+        CampoInstalacion.OBSERVACIONES -> FiltrosEntrada.textoLibre(valor, 200)
+    }
+
+    fun filtrarEquipo(campo: CampoEquipo, valor: String): String = when (campo) {
+        CampoEquipo.TAG -> FiltrosEntrada.codigo(valor, 40)
+        CampoEquipo.MARCA -> FiltrosEntrada.razonSocial(valor).take(40)
+        CampoEquipo.MODELO, CampoEquipo.SERIE -> FiltrosEntrada.codigo(valor, 40)
+        CampoEquipo.ANIO -> FiltrosEntrada.soloDigitos(valor, 4)
+        CampoEquipo.POTENCIA -> FiltrosEntrada.decimal(valor, 5)
+        CampoEquipo.TENSION_PRIMARIA, CampoEquipo.TENSION_SECUNDARIA -> FiltrosEntrada.decimal(valor, 3)
+        CampoEquipo.CORRIENTE -> FiltrosEntrada.decimal(valor, 4)
+        CampoEquipo.OBSERVACIONES -> FiltrosEntrada.textoLibre(valor, 200)
+    }
+
     private fun <T> Map<T, String>.texto(campo: T): String = this[campo].orEmpty().trim()
 
     private fun Map<CampoEquipo, String>.decimal(campo: CampoEquipo): Double? =

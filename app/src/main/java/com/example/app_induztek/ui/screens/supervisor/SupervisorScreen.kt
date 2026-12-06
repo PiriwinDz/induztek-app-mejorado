@@ -41,6 +41,7 @@ fun SupervisorScreen(
     onRechazarProtocolo: (Int, String) -> Unit,
     nombreEmpresa: (Int?) -> String,
     nombreTecnico: (Int) -> String,
+    descargarFoto: suspend (String) -> ByteArray?,
     pestanaEmpresas: @Composable () -> Unit,
     pestanaTecnicos: @Composable () -> Unit
 ) {
@@ -103,7 +104,8 @@ fun SupervisorScreen(
                         nombreEmpresa = nombreEmpresa,
                         nombreTecnico = nombreTecnico,
                         onAprobar = onAprobarProtocolo,
-                        onRechazar = onRechazarProtocolo
+                        onRechazar = onRechazarProtocolo,
+                        descargarFoto = descargarFoto
                     )
                 }
                 2 -> pestanaTecnicos()

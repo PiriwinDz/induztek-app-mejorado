@@ -47,7 +47,8 @@ fun RegistrarEquipoDialog(
     onGuardar: () -> Unit,
     onCerrar: () -> Unit,
     mostrarSelectorInstalacion: Boolean = true,
-    contexto: String? = null
+    contexto: String? = null,
+    soloIdentificacion: Boolean = false
 ) {
     if (!estado.visible) return
 
@@ -126,45 +127,47 @@ fun RegistrarEquipoDialog(
                     tipoTeclado = KeyboardType.Number,
                     error = estado.errores[CampoEquipo.ANIO]
                 )
-                CampoTextoInduztek(
-                    valor = estado.valores[CampoEquipo.POTENCIA].orEmpty(),
-                    onValorCambia = { onCambio(CampoEquipo.POTENCIA, it) },
-                    etiqueta = "Potencia (kVA)",
-                    icono = Icons.Default.Bolt,
-                    tipoTeclado = KeyboardType.Decimal,
-                    error = estado.errores[CampoEquipo.POTENCIA]
-                )
-                CampoTextoInduztek(
-                    valor = estado.valores[CampoEquipo.TENSION_PRIMARIA].orEmpty(),
-                    onValorCambia = { onCambio(CampoEquipo.TENSION_PRIMARIA, it) },
-                    etiqueta = "Tensión primaria (kV)",
-                    icono = Icons.Default.ElectricBolt,
-                    tipoTeclado = KeyboardType.Decimal,
-                    error = estado.errores[CampoEquipo.TENSION_PRIMARIA]
-                )
-                CampoTextoInduztek(
-                    valor = estado.valores[CampoEquipo.TENSION_SECUNDARIA].orEmpty(),
-                    onValorCambia = { onCambio(CampoEquipo.TENSION_SECUNDARIA, it) },
-                    etiqueta = "Tensión secundaria (kV)",
-                    icono = Icons.Default.ElectricBolt,
-                    tipoTeclado = KeyboardType.Decimal,
-                    error = estado.errores[CampoEquipo.TENSION_SECUNDARIA]
-                )
-                CampoTextoInduztek(
-                    valor = estado.valores[CampoEquipo.CORRIENTE].orEmpty(),
-                    onValorCambia = { onCambio(CampoEquipo.CORRIENTE, it) },
-                    etiqueta = "Corriente nominal (A)",
-                    icono = Icons.Default.Speed,
-                    tipoTeclado = KeyboardType.Decimal,
-                    error = estado.errores[CampoEquipo.CORRIENTE]
-                )
-                CampoTextoInduztek(
-                    valor = estado.valores[CampoEquipo.OBSERVACIONES].orEmpty(),
-                    onValorCambia = { onCambio(CampoEquipo.OBSERVACIONES, it) },
-                    etiqueta = "Observaciones (opcional)",
-                    icono = Icons.Default.Info,
-                    error = estado.errores[CampoEquipo.OBSERVACIONES]
-                )
+                if (!soloIdentificacion) {
+                    CampoTextoInduztek(
+                        valor = estado.valores[CampoEquipo.POTENCIA].orEmpty(),
+                        onValorCambia = { onCambio(CampoEquipo.POTENCIA, it) },
+                        etiqueta = "Potencia (kVA)",
+                        icono = Icons.Default.Bolt,
+                        tipoTeclado = KeyboardType.Decimal,
+                        error = estado.errores[CampoEquipo.POTENCIA]
+                    )
+                    CampoTextoInduztek(
+                        valor = estado.valores[CampoEquipo.TENSION_PRIMARIA].orEmpty(),
+                        onValorCambia = { onCambio(CampoEquipo.TENSION_PRIMARIA, it) },
+                        etiqueta = "Tensión primaria (kV)",
+                        icono = Icons.Default.ElectricBolt,
+                        tipoTeclado = KeyboardType.Decimal,
+                        error = estado.errores[CampoEquipo.TENSION_PRIMARIA]
+                    )
+                    CampoTextoInduztek(
+                        valor = estado.valores[CampoEquipo.TENSION_SECUNDARIA].orEmpty(),
+                        onValorCambia = { onCambio(CampoEquipo.TENSION_SECUNDARIA, it) },
+                        etiqueta = "Tensión secundaria (kV)",
+                        icono = Icons.Default.ElectricBolt,
+                        tipoTeclado = KeyboardType.Decimal,
+                        error = estado.errores[CampoEquipo.TENSION_SECUNDARIA]
+                    )
+                    CampoTextoInduztek(
+                        valor = estado.valores[CampoEquipo.CORRIENTE].orEmpty(),
+                        onValorCambia = { onCambio(CampoEquipo.CORRIENTE, it) },
+                        etiqueta = "Corriente nominal (A)",
+                        icono = Icons.Default.Speed,
+                        tipoTeclado = KeyboardType.Decimal,
+                        error = estado.errores[CampoEquipo.CORRIENTE]
+                    )
+                    CampoTextoInduztek(
+                        valor = estado.valores[CampoEquipo.OBSERVACIONES].orEmpty(),
+                        onValorCambia = { onCambio(CampoEquipo.OBSERVACIONES, it) },
+                        etiqueta = "Observaciones (opcional)",
+                        icono = Icons.Default.Info,
+                        error = estado.errores[CampoEquipo.OBSERVACIONES]
+                    )
+                }
                 estado.errorGeneral?.let { MensajeError(it) }
             }
         },

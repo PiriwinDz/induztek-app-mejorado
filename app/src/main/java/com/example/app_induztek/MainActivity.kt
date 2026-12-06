@@ -1,11 +1,14 @@
 package com.example.app_induztek
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import com.example.app_induztek.ui.screens.supervisor.SupervisorScreen
 import com.example.app_induztek.ui.screens.supervisor.CrearTecnicoFormulario
 import com.example.app_induztek.ui.screens.supervisor.EmpresasTab
 import com.example.app_induztek.ui.viewmodel.EmpresasViewModel
 import com.example.app_induztek.ui.viewmodel.SupervisorViewModel
-import com.example.app_induztek.ui.viewmodel.RegistroTerrenoViewModel
+import com.example.app_induztek.ui.viewmodel.InspeccionViewModel
+import com.example.app_induztek.ui.screens.tecnico.inspeccion.InspeccionScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -38,8 +41,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.app_induztek.data.local.entities.UsuarioEntity
 import com.example.app_induztek.ui.components.*
+import com.example.app_induztek.ui.screens.CambiarClaveObligatoriaScreen
 import com.example.app_induztek.ui.screens.LoginScreen
 import com.example.app_induztek.ui.screens.RecuperarClaveScreen
+import com.example.app_induztek.ui.screens.SolicitudCuentaScreen
+import com.example.app_induztek.ui.viewmodel.SolicitudCuentaViewModel
 import com.example.app_induztek.ui.screens.cliente.*
 import com.example.app_induztek.ui.screens.tecnico.*
 import com.example.app_induztek.ui.theme.MiRegistroTheme
@@ -47,7 +53,6 @@ import com.example.app_induztek.ui.viewmodel.ClienteTab
 import com.example.app_induztek.ui.viewmodel.AppViewModelProvider
 import com.example.app_induztek.ui.viewmodel.LoginViewModel
 import com.example.app_induztek.ui.viewmodel.ClienteViewModel
-import com.example.app_induztek.ui.viewmodel.MedicionViewModel
 import com.example.app_induztek.ui.viewmodel.ShellViewModel
 import com.example.app_induztek.ui.viewmodel.TecnicoViewModel
 import com.example.app_induztek.ui.viewmodel.TecnicoTab
@@ -70,7 +75,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class AuthDestino { LOGIN, RECUPERAR }
+enum class AuthDestino { LOGIN, RECUPERAR, SOLICITAR }
 
 @Composable
 fun MainNavigationRoot(
@@ -79,6 +84,22 @@ fun MainNavigationRoot(
     val currentUser by loginViewModel.currentUser.collectAsStateWithLifecycle()
     val rolActual by loginViewModel.currentRole.collectAsStateWithLifecycle()
     var destino by remember { mutableStateOf(AuthDestino.LOGIN) }
+    val cambioObligatorio by loginViewModel.cambioObligatorio.collectAsStateWithLifecycle()
+
+    val usuarioConClaveTemporal = currentUser
+    val cambioPendiente = cambioObligatorio
+    if (usuarioConClaveTemporal != null && cambioPendiente != null) {
+        BackHandler { loginViewModel.cerrarSesion() }
+        CambiarClaveObligatoriaScreen(
+            nombre = usuarioConClaveTemporal.nombre,
+            estado = cambioPendiente,
+            onClaveNuevaChange = loginViewModel::onCambioObligatorioClaveChange,
+            onConfirmarChange = loginViewModel::onCambioObligatorioConfirmarChange,
+            onGuardar = loginViewModel::guardarCambioObligatorio,
+            onCerrarSesion = loginViewModel::cerrarSesion
+        )
+        return
+    }
 
     AnimatedContent(
         targetState = currentUser to destino,
@@ -103,10 +124,22 @@ fun MainNavigationRoot(
                     onVolver = { destino = AuthDestino.LOGIN }
                 )
             }
+            pantalla == AuthDestino.SOLICITAR -> {
+                val solicitudViewModel: SolicitudCuentaViewModel = viewModel(factory = AppViewModelProvider.Factory)
+                BackHandler {
+                    solicitudViewModel.reiniciar()
+                    destino = AuthDestino.LOGIN
+                }
+                SolicitudCuentaScreen(
+                    viewModel = solicitudViewModel,
+                    onVolver = { destino = AuthDestino.LOGIN }
+                )
+            }
             else -> LoginScreen(
                 viewModel = loginViewModel,
                 onLoginSuccess = { destino = AuthDestino.LOGIN },
-                onRecuperarClick = { destino = AuthDestino.RECUPERAR }
+                onRecuperarClick = { destino = AuthDestino.RECUPERAR },
+                onSolicitarCuentaClick = { destino = AuthDestino.SOLICITAR }
             )
         }
     }
@@ -137,6 +170,7 @@ fun SupervisorRaiz(
             onRechazarProtocolo = { id, motivo -> supervisorViewModel.revisarProtocolo(id, aprobar = false, motivo = motivo) },
             nombreEmpresa = supervisorViewModel::nombreEmpresa,
             nombreTecnico = supervisorViewModel::nombreTecnico,
+            descargarFoto = supervisorViewModel::descargarFoto,
             pestanaEmpresas = { EmpresasTab(viewModel = empresasViewModel) },
             pestanaTecnicos = {
                 CrearTecnicoFormulario(
@@ -159,15 +193,15 @@ fun SupervisorRaiz(
 fun InduztekApp(
     user: UsuarioEntity,
     shellViewModel: ShellViewModel = viewModel(factory = AppViewModelProvider.Factory),
-    medicionViewModel: MedicionViewModel = viewModel(factory = AppViewModelProvider.Factory),
     tecnicoViewModel: TecnicoViewModel = viewModel(factory = AppViewModelProvider.Factory),
-    registroTerrenoViewModel: RegistroTerrenoViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    inspeccionViewModel: InspeccionViewModel = viewModel(factory = AppViewModelProvider.Factory),
     clienteViewModel: ClienteViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val currentRole by shellViewModel.currentRole.collectAsStateWithLifecycle()
     val tecnicoTab by shellViewModel.tecnicoTab.collectAsStateWithLifecycle()
     val clienteTab by shellViewModel.clienteTab.collectAsStateWithLifecycle()
-    val pendientesSyncCount by tecnicoViewModel.pendientesSyncCount.collectAsStateWithLifecycle()
+    val porEnviar by tecnicoViewModel.porEnviar.collectAsStateWithLifecycle()
+    val inspeccionAbierta by inspeccionViewModel.abierta.collectAsStateWithLifecycle()
     val selectedProtocoloDetalle by clienteViewModel.selectedProtocoloDetalle.collectAsStateWithLifecycle()
     val userMessage by shellViewModel.userMessage.collectAsStateWithLifecycle()
     val confirmacion by shellViewModel.confirmacion.collectAsStateWithLifecycle()
@@ -187,9 +221,17 @@ fun InduztekApp(
         }
     }
 
-    BackHandler(enabled = (currentRole == UserRole.TECNICO && tecnicoTab != TecnicoTab.MEDICIONES) || (currentRole == UserRole.CLIENTE && clienteTab != ClienteTab.INICIO)) {
+    if (currentRole == UserRole.TECNICO && inspeccionAbierta != null) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            InspeccionScreen(viewModel = inspeccionViewModel)
+            SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
+        }
+        return
+    }
+
+    BackHandler(enabled = (currentRole == UserRole.TECNICO && tecnicoTab != TecnicoTab.INICIO) || (currentRole == UserRole.CLIENTE && clienteTab != ClienteTab.INICIO)) {
         if (currentRole == UserRole.TECNICO) {
-            shellViewModel.setTecnicoTab(TecnicoTab.MEDICIONES)
+            shellViewModel.setTecnicoTab(TecnicoTab.INICIO)
         } else {
             shellViewModel.setClienteTab(ClienteTab.INICIO)
         }
@@ -198,8 +240,6 @@ fun InduztekApp(
     val topBarTitle = when (currentRole) {
         UserRole.TECNICO -> when (tecnicoTab) {
             TecnicoTab.INICIO -> "Inicio Técnico"
-            TecnicoTab.MEDICIONES -> "Nueva Medición"
-            TecnicoTab.EQUIPOS -> "Equipos en Planta"
             TecnicoTab.PROTOCOLOS -> "Protocolos"
             TecnicoTab.PERFIL -> "Mi perfil"
         }
@@ -219,8 +259,8 @@ fun InduztekApp(
                 currentRole = currentRole,
                 userName = user.nombre,
                 title = topBarTitle,
-                pendientesSyncCount = pendientesSyncCount,
-                onSyncClick = { tecnicoViewModel.sincronizarProtocolos() },
+                pendientesSyncCount = porEnviar,
+                onSyncClick = { tecnicoViewModel.enviarAhora() },
                 onNotificationsClick = {
                     scope.launch {
                         snackbarHostState.showSnackbar("No hay alertas críticas pendientes.")
@@ -234,7 +274,7 @@ fun InduztekApp(
                 UserRole.TECNICO -> {
                     TecnicoBottomNav(
                         selectedTab = tecnicoTab,
-                        pendientesSyncCount = pendientesSyncCount,
+                        pendientesSyncCount = porEnviar,
                         onTabSelected = { shellViewModel.setTecnicoTab(it) }
                     )
                 }
@@ -270,16 +310,11 @@ fun InduztekApp(
                         when (tabTecnico) {
                             TecnicoTab.INICIO -> TecnicoInicioScreen(
                                 viewModel = tecnicoViewModel,
-                                registroViewModel = registroTerrenoViewModel,
-                                onNavigateToMediciones = { shellViewModel.setTecnicoTab(TecnicoTab.MEDICIONES) }
+                                onAbrirEmpresa = inspeccionViewModel::iniciar,
+                                onDescartarEIniciar = inspeccionViewModel::descartarEIniciar,
+                                onContinuar = inspeccionViewModel::continuar,
+                                onRevisar = inspeccionViewModel::revisar
                             )
-                            TecnicoTab.MEDICIONES -> TecnicoMedicionScreen(
-                                viewModel = medicionViewModel,
-                                pendientes = pendientesSyncCount,
-                                onSincronizar = { tecnicoViewModel.sincronizarProtocolos() },
-                                onLogout = { shellViewModel.cerrarSesion() }
-                            )
-                            TecnicoTab.EQUIPOS -> TecnicoEquiposScreen(viewModel = tecnicoViewModel, registroViewModel = registroTerrenoViewModel)
                             TecnicoTab.PROTOCOLOS -> TecnicoProtocolosScreen(viewModel = tecnicoViewModel)
                             TecnicoTab.PERFIL -> TecnicoPerfilScreen()
                         }

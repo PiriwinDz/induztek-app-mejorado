@@ -19,6 +19,10 @@ class TokenStore(context: Context) {
         token = preferencias.getString(clave(idUsuario), null)
     }
 
+    fun olvidarEnMemoria() {
+        token = null
+    }
+
     fun borrar(idUsuario: Int?) {
         token = null
         if (idUsuario != null) preferencias.edit().remove(clave(idUsuario)).apply()

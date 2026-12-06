@@ -58,7 +58,7 @@ fun TecnicoProtocolosScreen(viewModel: TecnicoViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            ResumenSincronizacion(pendientes = pendientes, onSincronizar = { viewModel.sincronizarProtocolos() })
+            ResumenSincronizacion(pendientes = pendientes, onSincronizar = { viewModel.enviarAhora() })
         }
 
         item {

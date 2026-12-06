@@ -1,5 +1,7 @@
 package com.example.app_induztek.data.repository
 
+import com.example.app_induztek.data.local.entities.EmpresaAsignadaEntity
+import java.time.LocalDate
 import com.example.app_induztek.data.remote.dto.ContactoTecnicoDto
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
@@ -17,6 +19,8 @@ import com.example.app_induztek.data.remote.TokenStore
 import com.example.app_induztek.data.remote.dto.AsignacionCrearDto
 import com.example.app_induztek.data.remote.dto.AsignacionDto
 import com.example.app_induztek.data.remote.dto.ClienteCrearDto
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaCrearDto
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaDto
 import com.example.app_induztek.data.remote.dto.EquipoCrearDto
 import com.example.app_induztek.data.remote.dto.EquipoDto
 import com.example.app_induztek.data.remote.dto.InstalacionCrearDto
@@ -51,6 +55,7 @@ class InduztekRepository(
     private val visitaDao = database.visitaDao()
     private val protocoloDao = database.protocoloDao()
     private val medicionDao = database.medicionDao()
+    private val empresaAsignadaDao = database.empresaAsignadaDao()
 
     suspend fun autenticar(correo: String, password: String): ResultadoLogin {
         val correoNormalizado = correo.trim().lowercase()
@@ -59,7 +64,12 @@ class InduztekRepository(
                 val usuario = guardarUsuarioRemoto(resultado.data.usuario, password)
                 tokenStore.guardar(usuario.id_usuario, resultado.data.token)
                 descargarDatos(usuario.id_usuario, resultado.data.rol)
-                ResultadoLogin.Exito(usuario, resultado.data.rol, sinConexion = false)
+                ResultadoLogin.Exito(
+                    usuario,
+                    resultado.data.rol,
+                    sinConexion = false,
+                    debeCambiarClave = resultado.data.debeCambiarClave
+                )
             }
             is ApiResult.HttpError -> when {
                 resultado.code == 401 -> ResultadoLogin.CredencialesInvalidas
@@ -73,11 +83,12 @@ class InduztekRepository(
     private suspend fun autenticarSinConexion(correo: String, password: String): ResultadoLogin {
         val usuario = usuarioDao.getUsuarioPorCorreo(correo)
         if (usuario == null || !usuario.activo) return ResultadoLogin.SinConexion
+        val rol = usuarioDao.getRolCodigoByUsuario(usuario.id_usuario) ?: ROL_TECNICO
+        if (rol == ROL_SUPERVISOR) return ResultadoLogin.SinConexion
         if (!PasswordHasher.verify(password, usuario.password_salt, usuario.password_hash)) {
             return ResultadoLogin.CredencialesInvalidas
         }
         tokenStore.restaurar(usuario.id_usuario)
-        val rol = usuarioDao.getRolCodigoByUsuario(usuario.id_usuario) ?: ROL_TECNICO
         return ResultadoLogin.Exito(usuario, rol, sinConexion = true)
     }
 
@@ -261,6 +272,15 @@ class InduztekRepository(
     suspend fun crearCliente(datos: ClienteCrearDto): ResultadoRemoto<UsuarioCreadoDto> =
         remote.crearCliente(datos).comoResultado()
 
+    suspend fun enviarSolicitudCuenta(datos: SolicitudCuentaCrearDto): ResultadoRemoto<SolicitudCuentaDto> =
+        remote.enviarSolicitudCuenta(datos).comoResultado()
+
+    suspend fun solicitudesPendientes(): ResultadoRemoto<List<SolicitudCuentaDto>> =
+        remote.solicitudesPendientes().comoResultado()
+
+    suspend fun rechazarSolicitud(id: Int, motivo: String): ResultadoRemoto<SolicitudCuentaDto> =
+        remote.rechazarSolicitud(id, motivo).comoResultado()
+
     suspend fun asignaciones(): ResultadoRemoto<List<AsignacionDto>> = remote.asignaciones().comoResultado()
 
     suspend fun crearAsignacion(cliente: UsuarioDto, tecnico: UsuarioDto): ResultadoRemoto<AsignacionDto> =
@@ -269,6 +289,9 @@ class InduztekRepository(
         ).comoResultado()
 
     suspend fun eliminarAsignacion(id: Int): ResultadoRemoto<Unit> = remote.eliminarAsignacion(id).comoResultado()
+
+    suspend fun cambiarFechaVisita(idAsignacion: Int, fecha: LocalDate?): ResultadoRemoto<AsignacionDto> =
+        remote.cambiarFechaVisita(idAsignacion, fecha?.toString()).comoResultado()
 
     suspend fun empresasAsignadas(idTecnico: Int): ResultadoRemoto<List<AsignacionDto>> =
         remote.empresasTecnico(idTecnico).comoResultado()
@@ -319,13 +342,13 @@ class InduztekRepository(
 
     suspend fun descargarFoto(url: String): ByteArray? = remote.descargarFoto(url)
 
-    suspend fun actualizarDatosTecnico(idTecnico: Int) {
-        if (tokenStore.token == null) return
-        try {
+    suspend fun actualizarDatosTecnico(idTecnico: Int): Boolean {
+        if (tokenStore.token == null) return false
+        return try {
             remote.tiposEquipo().datos()?.let { tipos -> tipoEquipoDao.upsertTiposEquipo(tipos.map { it.toEntity() }) }
             descargarDatosTecnico(idTecnico)
         } catch (e: SQLiteConstraintException) {
-            return
+            false
         }
     }
 
@@ -334,7 +357,7 @@ class InduztekRepository(
         is ApiResult.HttpError -> ResultadoRemoto.Error(
             when {
                 code == 401 -> MENSAJE_SESION_EXPIRADA
-                code >= 500 -> MENSAJE_SIN_CONEXION
+                code >= 500 && !mensajeDelServidor -> MENSAJE_SIN_CONEXION
                 else -> mensaje
             }
         )
@@ -381,8 +404,8 @@ class InduztekRepository(
         remote.protocolosCliente(idCliente).datos()?.let { guardarProtocolosRemotos(it) }
     }
 
-    private suspend fun descargarDatosTecnico(idTecnico: Int) {
-        val instalaciones = remote.instalacionesTecnico(idTecnico).datos() ?: return
+    private suspend fun descargarDatosTecnico(idTecnico: Int): Boolean {
+        val instalaciones = remote.instalacionesTecnico(idTecnico).datos() ?: return false
         val equipos = remote.equiposTecnico(idTecnico).datos()
         val visitas = remote.visitasTecnico(idTecnico).datos()
         val idsInstalaciones = instalaciones.mapTo(mutableSetOf()) { it.idInstalacion }
@@ -403,10 +426,16 @@ class InduztekRepository(
             }
             obsoletas.chunked(MAX_IDS_SQL).forEach { instalacionDao.borrarInstalacionesSinPendientes(it) }
         }
+        remote.empresasTecnico(idTecnico).datos()?.let { empresas ->
+            empresaAsignadaDao.reemplazarDeTecnico(idTecnico, empresas.map {
+                EmpresaAsignadaEntity(it.idAsignacion, it.idCliente, it.idTecnico, it.nombreCliente, it.fechaVisita)
+            })
+        }
         remote.protocolosTecnico(idTecnico).datos()?.let { protocolos ->
             guardarProtocolosRemotos(protocolos)
             protocoloDao.borrarSincronizadosAusentes(idTecnico, protocolos.map { it.numero })
         }
+        return true
     }
 
     private suspend fun conciliarEquipos(idsInstalacion: Collection<Int>, equipos: List<EquipoDto>) {

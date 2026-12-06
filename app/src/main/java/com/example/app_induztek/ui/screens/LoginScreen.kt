@@ -43,7 +43,8 @@ import com.example.app_induztek.ui.viewmodel.LoginViewModel
 fun LoginScreen(
     viewModel: LoginViewModel,
     onLoginSuccess: () -> Unit,
-    onRecuperarClick: () -> Unit = {}
+    onRecuperarClick: () -> Unit = {},
+    onSolicitarCuentaClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
@@ -142,12 +143,20 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "¿Tu empresa aún no tiene cuenta? Solicítala a tu supervisor de Induztek.",
+                text = "¿Tu empresa aún no tiene cuenta?",
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
+            TextButton(onClick = onSolicitarCuentaClick) {
+                Text(
+                    text = "Solicitar cuenta para mi empresa",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }

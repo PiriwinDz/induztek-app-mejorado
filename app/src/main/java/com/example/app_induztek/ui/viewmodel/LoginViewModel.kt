@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import android.util.Patterns
+import com.example.app_induztek.data.repository.ResultadoCambioClave
 import com.example.app_induztek.data.repository.ResultadoLogin
 import com.example.app_induztek.data.repository.ResultadoRecuperacion
 import com.example.app_induztek.data.repository.ResultadoRestablecer
@@ -57,6 +58,11 @@ class LoginViewModel(
                         InduztekRepository.ROL_SUPERVISOR -> UserRole.SUPERVISOR
                         else -> UserRole.TECNICO
                     }
+                    _cambioObligatorio.value = if (resultado.debeCambiarClave) {
+                        CambioClaveObligatorioUiState(claveTemporal = password)
+                    } else {
+                        null
+                    }
                     session.login(resultado.usuario, rol)
                     if (resultado.sinConexion) messages.show(MENSAJE_MODO_SIN_CONEXION)
                     null
@@ -75,7 +81,69 @@ class LoginViewModel(
 
     fun cerrarSesion() {
         session.logout()
+        _cambioObligatorio.value = null
         _uiState.value = _uiState.value.copy(password = "", error = null)
+    }
+
+    private val _cambioObligatorio = MutableStateFlow<CambioClaveObligatorioUiState?>(null)
+    val cambioObligatorio: StateFlow<CambioClaveObligatorioUiState?> = _cambioObligatorio.asStateFlow()
+
+    fun onCambioObligatorioClaveChange(valor: String) {
+        val estado = _cambioObligatorio.value ?: return
+        if (estado.guardando) return
+        val clave = FiltrosEntrada.clave(valor)
+        _cambioObligatorio.value = estado.copy(
+            claveNueva = clave,
+            requisitos = PasswordPolicy.evaluar(clave),
+            claveNuevaError = null,
+            error = null
+        )
+    }
+
+    fun onCambioObligatorioConfirmarChange(valor: String) {
+        val estado = _cambioObligatorio.value ?: return
+        if (estado.guardando) return
+        _cambioObligatorio.value = estado.copy(confirmarClave = FiltrosEntrada.clave(valor), confirmarError = null, error = null)
+    }
+
+    fun guardarCambioObligatorio() {
+        val estado = _cambioObligatorio.value ?: return
+        val usuario = currentUser.value ?: return
+        if (estado.guardando) return
+        val claveNuevaError = when {
+            !estado.requisitos.valida -> "La contraseña no cumple los requisitos"
+            estado.claveNueva == estado.claveTemporal -> "Debe ser distinta a la contraseña temporal"
+            else -> null
+        }
+        val confirmarError = if (estado.confirmarClave.isNotEmpty() && estado.confirmarClave == estado.claveNueva) null
+            else "Las contraseñas no coinciden"
+        if (claveNuevaError != null || confirmarError != null) {
+            _cambioObligatorio.value = estado.copy(claveNuevaError = claveNuevaError, confirmarError = confirmarError)
+            return
+        }
+        _cambioObligatorio.value = estado.copy(guardando = true, error = null)
+        viewModelScope.launch {
+            val resultado = repository.cambiarClave(usuario.id_usuario, estado.claveTemporal, estado.claveNueva)
+            val actual = _cambioObligatorio.value ?: return@launch
+            when (resultado) {
+                is ResultadoCambioClave.Exito -> {
+                    _cambioObligatorio.value = null
+                    messages.confirmar("Contraseña creada\nYa puedes usar la app")
+                }
+                is ResultadoCambioClave.MismaClave -> _cambioObligatorio.value = actual.copy(
+                    guardando = false,
+                    claveNuevaError = "Debe ser distinta a la contraseña temporal"
+                )
+                is ResultadoCambioClave.ClaveActualIncorrecta -> _cambioObligatorio.value = actual.copy(
+                    guardando = false,
+                    error = "La contraseña temporal ya no es válida. Cierra sesión y vuelve a entrar."
+                )
+                is ResultadoCambioClave.Error -> _cambioObligatorio.value = actual.copy(
+                    guardando = false,
+                    error = resultado.mensaje
+                )
+            }
+        }
     }
 
     private val _recuperarState = MutableStateFlow(RecuperarClaveUiState())

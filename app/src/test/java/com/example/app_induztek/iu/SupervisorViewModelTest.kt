@@ -116,11 +116,11 @@ class SupervisorViewModelTest {
     }
 
     @Test
-    fun crearTecnicoValidoEnviaRutFormateadoYMuestraLaClaveTemporal() {
+    fun crearTecnicoValidoEnviaRutFormateadoYAvisaElCorreoDeLaClave() {
         val creado = UsuarioDto(20, 1, "15.234.567-4", "Pedro Soto", "pedro.soto@induztek.cl", "+56 9 8765 4321", true, null, null, null)
         coEvery {
             repository.crearTecnico(TecnicoCrearDto("15.234.567-4", "Pedro", "Soto", "+56 9 8765 4321", "pedro.soto@induztek.cl"))
-        } returns ResultadoRemoto.Exito(UsuarioCreadoDto(creado, correoEnviado = false, claveTemporal = "Tec123456!"))
+        } returns ResultadoRemoto.Exito(UsuarioCreadoDto(creado))
         viewModel.onCampoTecnicoChange(CampoTecnico.RUT, "152345674")
         viewModel.onCampoTecnicoChange(CampoTecnico.NOMBRE, "Pedro")
         viewModel.onCampoTecnicoChange(CampoTecnico.APELLIDO, "Soto")
@@ -130,8 +130,6 @@ class SupervisorViewModelTest {
         viewModel.crearTecnico()
 
         val estado = viewModel.crearTecnicoState.value
-        estado.correoEnviado shouldBe false
-        estado.claveTemporal shouldBe "Tec123456!"
         estado.creadoNombre shouldBe "Pedro Soto"
         estado.correoDestino shouldBe "pedro.soto@induztek.cl"
         viewModel.uiState.value.tecnicos.map { it.nombre } shouldBe listOf("Pedro Soto")

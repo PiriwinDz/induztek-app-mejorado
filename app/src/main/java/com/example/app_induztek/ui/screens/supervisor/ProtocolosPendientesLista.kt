@@ -1,5 +1,6 @@
 package com.example.app_induztek.ui.screens.supervisor
 
+import com.example.app_induztek.ui.components.FotoProtocolo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,9 +48,11 @@ fun ProtocolosPendientesLista(
     nombreTecnico: (Int) -> String,
     onAprobar: (Int) -> Unit,
     onRechazar: (Int, String) -> Unit,
+    descargarFoto: suspend (String) -> ByteArray?,
     modifier: Modifier = Modifier
 ) {
     var idRechazo by rememberSaveable { mutableStateOf<Int?>(null) }
+    var idAbierto by rememberSaveable { mutableStateOf<Int?>(null) }
 
     if (pendientes.isEmpty()) {
         Column(
@@ -84,7 +87,9 @@ fun ProtocolosPendientesLista(
         ) {
             items(pendientes, key = { it.protocolo.idProtocolo }) { item ->
                 val p = item.protocolo
+                val abierto = idAbierto == p.idProtocolo
                 Card(
+                    onClick = { idAbierto = if (abierto) null else p.idProtocolo },
                     modifier = Modifier.fillMaxWidth().animateItem()
                 ) {
                     Column(
@@ -128,6 +133,34 @@ fun ProtocolosPendientesLista(
                                 fontStyle = FontStyle.Italic
                             )
                         }
+                        if (abierto) {
+                            Text(
+                                text = "Condiciones: ${p.temperaturaC ?: "-"} °C · ${p.humedadPct ?: "-"} % humedad",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            p.descripcionMantenimiento?.takeIf { it.isNotBlank() }?.let {
+                                Text(text = it, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (p.fotoUrl.isNullOrBlank()) {
+                                Text(
+                                    text = "Sin foto de evidencia",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                FotoProtocolo(
+                                    fotoLocal = null,
+                                    fotoUrl = p.fotoUrl,
+                                    descargar = descargarFoto,
+                                    modifier = Modifier.fillMaxWidth().height(220.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (abierto) "Ocultar detalle" else "Toca para ver la foto y el detalle",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),

@@ -13,7 +13,7 @@ class ShellViewModel(
     private val messages: UserMessages
 ) : ViewModel() {
 
-    private val _tecnicoTab = MutableStateFlow(TecnicoTab.MEDICIONES)
+    private val _tecnicoTab = MutableStateFlow(TecnicoTab.INICIO)
     val tecnicoTab: StateFlow<TecnicoTab> = _tecnicoTab.asStateFlow()
 
     private val _clienteTab = MutableStateFlow(ClienteTab.INICIO)

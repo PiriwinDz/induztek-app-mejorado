@@ -1,5 +1,6 @@
 package com.example.app_induztek.data.remote
 
+import com.example.app_induztek.data.remote.dto.FechaVisitaDto
 import com.example.app_induztek.data.remote.dto.AuthResponseDto
 import com.example.app_induztek.data.remote.dto.CambiarClaveRequestDto
 import com.example.app_induztek.data.remote.dto.EquipoDto
@@ -10,8 +11,11 @@ import com.example.app_induztek.data.remote.dto.PerfilUpdateDto
 import com.example.app_induztek.data.remote.dto.ProtocoloDto
 import com.example.app_induztek.data.remote.dto.ProtocoloSyncDto
 import com.example.app_induztek.data.remote.dto.RechazoDto
+import com.example.app_induztek.data.remote.dto.RechazoSolicitudDto
 import com.example.app_induztek.data.remote.dto.RecuperarClaveRequestDto
 import com.example.app_induztek.data.remote.dto.RestablecerClaveRequestDto
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaCrearDto
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaDto
 import com.example.app_induztek.data.remote.dto.SyncResponseDto
 import com.example.app_induztek.data.remote.dto.TipoEquipoDto
 import com.example.app_induztek.data.remote.dto.UsuarioDto
@@ -48,6 +52,15 @@ interface ApiService {
 
     @POST("auth/restablecer-clave")
     suspend fun restablecerClave(@Body request: RestablecerClaveRequestDto): Response<Unit>
+
+    @POST("auth/solicitudes")
+    suspend fun enviarSolicitudCuenta(@Body request: SolicitudCuentaCrearDto): Response<SolicitudCuentaDto>
+
+    @GET("usuarios/solicitudes")
+    suspend fun solicitudesPendientes(): Response<List<SolicitudCuentaDto>>
+
+    @POST("usuarios/solicitudes/{id}/rechazar")
+    suspend fun rechazarSolicitud(@Path("id") id: Int, @Body request: RechazoSolicitudDto): Response<SolicitudCuentaDto>
 
     @PUT("usuarios/{id}")
     suspend fun actualizarPerfil(@Path("id") id: Int, @Body request: PerfilUpdateDto): Response<UsuarioDto>
@@ -102,6 +115,9 @@ interface ApiService {
 
     @DELETE("asignaciones/{id}")
     suspend fun eliminarAsignacion(@Path("id") id: Int): Response<Unit>
+
+    @PUT("asignaciones/{id}/fecha-visita")
+    suspend fun cambiarFechaVisita(@Path("id") id: Int, @Body cuerpo: FechaVisitaDto): Response<AsignacionDto>
 
     @GET("tecnicos/{id}/empresas")
     suspend fun empresasTecnico(@Path("id") id: Int): Response<List<AsignacionDto>>

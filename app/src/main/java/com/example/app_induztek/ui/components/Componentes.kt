@@ -1,5 +1,9 @@
 package com.example.app_induztek.ui.components
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,7 +77,8 @@ fun CampoTextoInduztek(
     error: String? = null,
     ayuda: String? = null,
     habilitado: Boolean = true,
-    imeAction: ImeAction = ImeAction.Default
+    imeAction: ImeAction = ImeAction.Default,
+    mayusculas: Boolean = false
 ) {
     OutlinedTextField(
         value = valor,
@@ -91,7 +96,12 @@ fun CampoTextoInduztek(
             else -> null
         },
         enabled = habilitado,
-        keyboardOptions = KeyboardOptions(keyboardType = tipoTeclado, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = tipoTeclado,
+            imeAction = imeAction,
+            capitalization = if (mayusculas) KeyboardCapitalization.Characters else KeyboardCapitalization.None
+        ),
+        visualTransformation = if (mayusculas) TransformacionMayusculas else VisualTransformation.None,
         singleLine = true,
         shape = RoundedCornerShape(8.dp),
         modifier = modifier.fillMaxWidth()
@@ -183,4 +193,9 @@ fun BotonPrincipalInduztek(
             Text(texto)
         }
     }
+}
+
+private object TransformacionMayusculas : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText =
+        TransformedText(AnnotatedString(text.text.uppercase()), OffsetMapping.Identity)
 }

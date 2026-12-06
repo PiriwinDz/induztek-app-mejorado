@@ -22,11 +22,11 @@ object AppViewModelProvider {
         }
         initializer {
             val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as InduztekApplication
-            MedicionViewModel(app.container.repository, app.container.session, app.container.messages)
+            TecnicoViewModel(app.container.repository, app.container.session, app.container.messages, app.container.inspecciones, app.container.programarEnvio)
         }
         initializer {
             val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as InduztekApplication
-            TecnicoViewModel(app.container.repository, app.container.session, app.container.messages)
+            InspeccionViewModel(app.container.inspecciones, app.container.session, app.container.messages, app.container.programarEnvio)
         }
         initializer {
             val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as InduztekApplication
@@ -42,7 +42,7 @@ object AppViewModelProvider {
         }
         initializer {
             val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as InduztekApplication
-            RegistroTerrenoViewModel(app.container.repository, app.container.session, app.container.messages)
+            SolicitudCuentaViewModel(app.container.repository)
         }
     }
 }

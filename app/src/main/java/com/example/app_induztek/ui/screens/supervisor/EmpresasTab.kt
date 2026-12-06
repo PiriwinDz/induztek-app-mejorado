@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -14,21 +15,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,20 +38,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaDto
 import com.example.app_induztek.data.remote.dto.UsuarioDto
 import com.example.app_induztek.ui.components.BotonPrincipalInduztek
-import com.example.app_induztek.ui.components.CampoTextoInduztek
+import com.example.app_induztek.ui.components.CampoEmpresaTexto
 import com.example.app_induztek.ui.components.MensajeError
 import com.example.app_induztek.ui.viewmodel.CampoEmpresa
 import com.example.app_induztek.ui.viewmodel.EmpresasViewModel
 import com.example.app_induztek.ui.viewmodel.NuevaEmpresaFormState
+import com.example.app_induztek.ui.viewmodel.RechazoSolicitudUiState
 import com.example.app_induztek.ui.viewmodel.ResultadoEmpresaUiState
 
 @Composable
@@ -82,6 +84,30 @@ fun EmpresasTab(viewModel: EmpresasViewModel) {
                     MensajeError(error)
                     TextButton(onClick = viewModel::cargar) { Text("Reintentar carga") }
                 }
+            }
+        }
+        if (estado.solicitudes.isNotEmpty()) {
+            item {
+                Text(
+                    "Solicitudes pendientes (${estado.solicitudes.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(estado.solicitudes, key = { "solicitud-${it.idSolicitud}" }) { solicitud ->
+                SolicitudPendienteCard(
+                    solicitud = solicitud,
+                    onRevisar = { viewModel.revisarSolicitud(solicitud.idSolicitud) },
+                    onRechazar = { viewModel.abrirRechazo(solicitud.idSolicitud) }
+                )
+            }
+            item {
+                Text(
+                    "Empresas (${estado.empresas.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         }
         if (estado.empresas.isEmpty() && !estado.cargando && estado.error == null) {
@@ -129,12 +155,73 @@ fun EmpresasTab(viewModel: EmpresasViewModel) {
         )
     }
 
+    estado.rechazo?.let { rechazo ->
+        RechazoSolicitudDialog(
+            rechazo = rechazo,
+            onMotivoChange = viewModel::onMotivoRechazoChange,
+            onConfirmar = viewModel::confirmarRechazo,
+            onCerrar = viewModel::cerrarRechazo
+        )
+    }
+
     estado.resultadoEmpresa?.let { resultado ->
         ResultadoEmpresaDialog(resultado = resultado, onCerrar = viewModel::cerrarResultadoEmpresa)
     }
 
     if (estado.detalle != null) {
         EmpresaDetalle(estado = estado, viewModel = viewModel)
+    }
+}
+
+@Composable
+private fun SolicitudPendienteCard(
+    solicitud: SolicitudCuentaDto,
+    onRevisar: () -> Unit,
+    onRechazar: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(solicitud.razonSocial, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("RUT: ${solicitud.rut}", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                listOfNotNull(solicitud.contactoNombre, solicitud.contactoCargo).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text("${solicitud.correo} · ${solicitud.telefono}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Motivo: ${solicitud.motivo}",
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "Recibida el ${solicitud.fechaSolicitud}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                OutlinedButton(
+                    onClick = onRechazar,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Rechazar")
+                }
+                Button(onClick = onRevisar) {
+                    Text("Revisar y crear")
+                }
+            }
+        }
     }
 }
 
@@ -149,6 +236,7 @@ private fun NuevaEmpresaDialog(
     onCrear: () -> Unit,
     onCerrar: () -> Unit
 ) {
+    val esRevision = estado.idSolicitud != null
     Dialog(
         onDismissRequest = onCerrar,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
@@ -157,10 +245,10 @@ private fun NuevaEmpresaDialog(
             modifier = Modifier.fillMaxSize().imePadding(),
             topBar = {
                 TopAppBar(
-                    title = { Text("Nueva empresa") },
+                    title = { Text(if (esRevision) "Revisar solicitud" else "Nueva empresa") },
                     navigationIcon = {
                         IconButton(onClick = onCerrar, enabled = !estado.guardando) {
-                            Icon(Icons.Default.Close, contentDescription = "Cerrar nueva empresa")
+                            Icon(Icons.Default.Close, contentDescription = "Cerrar formulario de empresa")
                         }
                     }
                 )
@@ -174,8 +262,31 @@ private fun NuevaEmpresaDialog(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                estado.motivoSolicitud?.let { motivo ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Motivo del cliente", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(motivo, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Text(
+                        "Revisa y corrige los datos si hace falta antes de aprobar.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 CampoEmpresa.entries.forEach { campo ->
-                    CampoNuevaEmpresa(campo = campo, estado = estado, onCambio = onCambio)
+                    CampoEmpresaTexto(
+                        campo = campo,
+                        valor = estado.valores[campo].orEmpty(),
+                        error = estado.errores[campo],
+                        habilitado = !estado.guardando,
+                        onCambio = onCambio
+                    )
                 }
 
                 Text("Técnico asignado", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -201,7 +312,7 @@ private fun NuevaEmpresaDialog(
                 )
                 estado.error?.let { MensajeError(it) }
                 BotonPrincipalInduztek(
-                    texto = "Crear empresa",
+                    texto = if (esRevision) "Aprobar y crear empresa" else "Crear empresa",
                     onClick = onCrear,
                     cargando = estado.guardando || cargando
                 )
@@ -211,38 +322,53 @@ private fun NuevaEmpresaDialog(
 }
 
 @Composable
-private fun CampoNuevaEmpresa(
-    campo: CampoEmpresa,
-    estado: NuevaEmpresaFormState,
-    onCambio: (CampoEmpresa, String) -> Unit
+private fun RechazoSolicitudDialog(
+    rechazo: RechazoSolicitudUiState,
+    onMotivoChange: (String) -> Unit,
+    onConfirmar: () -> Unit,
+    onCerrar: () -> Unit
 ) {
-    val (etiqueta, icono) = when (campo) {
-        CampoEmpresa.RUT -> "RUT empresa" to Icons.Default.Badge
-        CampoEmpresa.RAZON_SOCIAL -> "Razón social" to Icons.Default.Business
-        CampoEmpresa.GIRO -> "Giro (opcional)" to Icons.Default.Business
-        CampoEmpresa.CONTACTO_NOMBRE -> "Nombre de contacto (opcional)" to Icons.Default.Person
-        CampoEmpresa.CONTACTO_CARGO -> "Cargo de contacto (opcional)" to Icons.Default.Work
-        CampoEmpresa.TELEFONO -> "Teléfono" to Icons.Default.Phone
-        CampoEmpresa.CORREO -> "Correo electrónico" to Icons.Default.Email
-    }
-    CampoTextoInduztek(
-        valor = estado.valores[campo].orEmpty(),
-        onValorCambia = { onCambio(campo, it) },
-        etiqueta = etiqueta,
-        icono = icono,
-        error = estado.errores[campo],
-        ayuda = when (campo) {
-            CampoEmpresa.RUT -> "Ejemplo: 15.234.567-4"
-            CampoEmpresa.TELEFONO -> "Ejemplo: +56 9 1234 5678"
-            else -> null
+    val motivoValido = rechazo.motivo.trim().length >= EmpresasViewModel.MOTIVO_RECHAZO_MINIMO
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        title = { Text("Rechazar solicitud") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Le enviaremos a ${rechazo.razonSocial} un correo con este motivo.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                OutlinedTextField(
+                    value = rechazo.motivo,
+                    onValueChange = onMotivoChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Motivo del rechazo") },
+                    enabled = !rechazo.enviando,
+                    supportingText = {
+                        Text("${rechazo.motivo.length}/${EmpresasViewModel.MOTIVO_RECHAZO_MAXIMO}")
+                    },
+                    maxLines = 5
+                )
+                if (rechazo.enviando) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                rechazo.error?.let { MensajeError(it) }
+            }
         },
-        tipoTeclado = when (campo) {
-            CampoEmpresa.TELEFONO -> KeyboardType.Phone
-            CampoEmpresa.CORREO -> KeyboardType.Email
-            else -> KeyboardType.Text
+        confirmButton = {
+            TextButton(
+                onClick = onConfirmar,
+                enabled = motivoValido && !rechazo.enviando,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text("Rechazar")
+            }
         },
-        habilitado = !estado.guardando,
-        imeAction = if (campo == CampoEmpresa.CORREO) ImeAction.Done else ImeAction.Next
+        dismissButton = {
+            TextButton(onClick = onCerrar, enabled = !rechazo.enviando) {
+                Text("Cancelar")
+            }
+        }
     )
 }
 
@@ -262,19 +388,12 @@ private fun ResultadoEmpresaDialog(resultado: ResultadoEmpresaUiState, onCerrar:
                 resultado.errorAsignacion?.let {
                     MensajeError("La empresa se creó, pero no se pudo asignar el técnico: $it")
                 }
-                if (resultado.correoEnviado) {
-                    Text("Se envió la contraseña temporal a ${resultado.correoDestino}")
-                } else if (resultado.claveTemporal != null) {
-                    Text("No se pudo enviar el correo. Entrega esta contraseña temporal:")
-                    Text(
-                        resultado.claveTemporal,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text("No se vuelve a mostrar.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    MensajeError("No se pudo enviar el correo y el servidor no devolvió una contraseña temporal.")
-                }
+                Text("Se envió la contraseña temporal a ${resultado.correoDestino}.")
+                Text(
+                    "Al entrar por primera vez deberá crear su propia contraseña.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     )

@@ -1,5 +1,6 @@
 package com.example.app_induztek.data.remote
 
+import com.example.app_induztek.data.remote.dto.FechaVisitaDto
 import com.example.app_induztek.data.remote.dto.TecnicoCrearDto
 import com.example.app_induztek.data.remote.dto.UsuarioCreadoDto
 import com.example.app_induztek.data.remote.dto.AsignacionCrearDto
@@ -18,8 +19,11 @@ import com.example.app_induztek.data.remote.dto.PerfilUpdateDto
 import com.example.app_induztek.data.remote.dto.ProtocoloDto
 import com.example.app_induztek.data.remote.dto.ProtocoloSyncDto
 import com.example.app_induztek.data.remote.dto.RechazoDto
+import com.example.app_induztek.data.remote.dto.RechazoSolicitudDto
 import com.example.app_induztek.data.remote.dto.RecuperarClaveRequestDto
 import com.example.app_induztek.data.remote.dto.RestablecerClaveRequestDto
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaCrearDto
+import com.example.app_induztek.data.remote.dto.SolicitudCuentaDto
 import com.example.app_induztek.data.remote.dto.SyncResponseDto
 import com.example.app_induztek.data.remote.dto.TipoEquipoDto
 import com.example.app_induztek.data.remote.dto.UsuarioDto
@@ -90,6 +94,17 @@ class RemoteDataSource(private val api: ApiService) {
     suspend fun crearCliente(request: ClienteCrearDto): ApiResult<UsuarioCreadoDto> =
         safeCall(mensajeConflicto = "El RUT o el correo ya existen.") { api.crearCliente(request) }
 
+    suspend fun enviarSolicitudCuenta(request: SolicitudCuentaCrearDto): ApiResult<SolicitudCuentaDto> =
+        safeCall(mensajeConflicto = "Ya existe una cuenta o una solicitud pendiente con ese RUT o correo.") {
+            api.enviarSolicitudCuenta(request)
+        }
+
+    suspend fun solicitudesPendientes(): ApiResult<List<SolicitudCuentaDto>> =
+        safeCall { api.solicitudesPendientes() }
+
+    suspend fun rechazarSolicitud(id: Int, motivo: String): ApiResult<SolicitudCuentaDto> =
+        safeCall { api.rechazarSolicitud(id, RechazoSolicitudDto(motivo)) }
+
     suspend fun asignaciones(): ApiResult<List<AsignacionDto>> = safeCall { api.asignaciones() }
 
     suspend fun crearAsignacion(request: AsignacionCrearDto): ApiResult<AsignacionDto> =
@@ -98,6 +113,9 @@ class RemoteDataSource(private val api: ApiService) {
     suspend fun eliminarAsignacion(id: Int): ApiResult<Unit> = safeCall(respaldo = Unit) { api.eliminarAsignacion(id) }
 
     suspend fun empresasTecnico(id: Int): ApiResult<List<AsignacionDto>> = safeCall { api.empresasTecnico(id) }
+
+    suspend fun cambiarFechaVisita(id: Int, fecha: String?): ApiResult<AsignacionDto> =
+        safeCall { api.cambiarFechaVisita(id, FechaVisitaDto(fecha)) }
 
     suspend fun crearInstalacion(request: InstalacionCrearDto): ApiResult<InstalacionDto> =
         safeCall { api.crearInstalacion(request) }
@@ -159,7 +177,12 @@ class RemoteDataSource(private val api: ApiService) {
                     else -> ApiResult.HttpError(respuesta.code(), "Respuesta vacía del servidor.")
                 }
             } else {
-                ApiResult.HttpError(respuesta.code(), mensajeDeError(respuesta, mensajeConflicto))
+                val delServidor = mensajeDelCuerpo(respuesta)
+                ApiResult.HttpError(
+                    respuesta.code(),
+                    delServidor ?: mensajeGenerico(respuesta, mensajeConflicto),
+                    mensajeDelServidor = delServidor != null
+                )
             }
         } catch (e: IOException) {
             ApiResult.NetworkError(e)
@@ -172,25 +195,26 @@ class RemoteDataSource(private val api: ApiService) {
         }
     }
 
-    private fun mensajeDeError(respuesta: Response<*>, mensajeConflicto: String?): String {
+    private fun mensajeDelCuerpo(respuesta: Response<*>): String? {
         val cuerpo = try {
             respuesta.errorBody()?.string()
         } catch (e: Exception) {
             null
         }
-        if (!cuerpo.isNullOrBlank()) {
-            val json = try {
-                JSONObject(cuerpo)
-            } catch (e: Exception) {
-                null
-            }
-            val errores = json?.optJSONObject("errores")
-            if (errores != null && errores.length() > 0) {
-                return errores.keys().asSequence().map { errores.optString(it) }.joinToString("\n")
-            }
-            val mensaje = json?.optString("mensaje").orEmpty()
-            if (mensaje.isNotBlank()) return mensaje
+        if (cuerpo.isNullOrBlank()) return null
+        val json = try {
+            JSONObject(cuerpo)
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val errores = json.optJSONObject("errores")
+        if (errores != null && errores.length() > 0) {
+            return errores.keys().asSequence().map { errores.optString(it) }.joinToString("\n")
         }
+        return json.optString("mensaje").takeIf { it.isNotBlank() }
+    }
+
+    private fun mensajeGenerico(respuesta: Response<*>, mensajeConflicto: String?): String {
         if (respuesta.code() == 409 && mensajeConflicto != null) return mensajeConflicto
         val mensaje = respuesta.message()
         return if (mensaje.isBlank()) "Error HTTP ${respuesta.code()}" else mensaje

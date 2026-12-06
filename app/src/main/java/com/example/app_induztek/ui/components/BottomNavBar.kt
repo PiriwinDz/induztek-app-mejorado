@@ -4,11 +4,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ElectricalServices
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -42,26 +40,6 @@ fun TecnicoBottomNav(
             onClick = { onTabSelected(TecnicoTab.INICIO) },
             icon = { Icon(Icons.Default.Home, contentDescription = "Inicio") },
             label = { Text("Inicio") },
-            colors = NavigationBarItemDefaults.colors(
-                indicatorColor = VerdeFondo,
-                selectedIconColor = VerdeTecnico
-            )
-        )
-        NavigationBarItem(
-            selected = selectedTab == TecnicoTab.MEDICIONES,
-            onClick = { onTabSelected(TecnicoTab.MEDICIONES) },
-            icon = { Icon(Icons.Default.Speed, contentDescription = "Mediciones") },
-            label = { Text("Mediciones") },
-            colors = NavigationBarItemDefaults.colors(
-                indicatorColor = VerdeFondo,
-                selectedIconColor = VerdeTecnico
-            )
-        )
-        NavigationBarItem(
-            selected = selectedTab == TecnicoTab.EQUIPOS,
-            onClick = { onTabSelected(TecnicoTab.EQUIPOS) },
-            icon = { Icon(Icons.Default.ElectricalServices, contentDescription = "Equipos") },
-            label = { Text("Equipos") },
             colors = NavigationBarItemDefaults.colors(
                 indicatorColor = VerdeFondo,
                 selectedIconColor = VerdeTecnico

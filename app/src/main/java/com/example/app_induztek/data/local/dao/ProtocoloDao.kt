@@ -54,6 +54,9 @@ abstract class ProtocoloDao {
     @Query("DELETE FROM protocolos WHERE sincronizado = 1 AND id_usuario_registra = :tecnicoId AND numero NOT IN (:numerosServidor)")
     abstract suspend fun borrarSincronizadosAusentes(tecnicoId: Int, numerosServidor: List<String>): Int
 
+    @Query("SELECT COUNT(*) FROM protocolos WHERE id_protocolo IN (:ids) AND sincronizado = 0")
+    abstract suspend fun contarSinSincronizar(ids: List<Int>): Int
+
     @Query("UPDATE protocolos SET sincronizado = 1 WHERE numero IN (:numeros)")
     abstract suspend fun marcarSincronizados(numeros: List<String>): Int
 

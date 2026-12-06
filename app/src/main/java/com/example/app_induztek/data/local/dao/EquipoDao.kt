@@ -34,6 +34,13 @@ interface EquipoDao {
     """)
     suspend fun borrarEquiposSinPendientes(ids: List<Int>)
 
+    @Query("""
+        SELECT COUNT(*) > 0 FROM equipos e
+        INNER JOIN instalaciones i ON i.id_instalacion = e.id_instalacion
+        WHERE i.id_usuario_cliente = :idCliente AND LOWER(TRIM(e.numero_serie)) = LOWER(TRIM(:serie))
+    """)
+    suspend fun existeSerieEnEmpresa(idCliente: Int, serie: String): Boolean
+
     @Upsert
     suspend fun upsertEquipos(equipos: List<EquipoEntity>)
 

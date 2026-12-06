@@ -14,6 +14,17 @@ data class CambiarClaveUiState(
     val exito: Boolean = false
 )
 
+data class CambioClaveObligatorioUiState(
+    val claveTemporal: String,
+    val claveNueva: String = "",
+    val confirmarClave: String = "",
+    val requisitos: PasswordPolicy.Resultado = PasswordPolicy.evaluar(""),
+    val claveNuevaError: String? = null,
+    val confirmarError: String? = null,
+    val guardando: Boolean = false,
+    val error: String? = null
+)
+
 data class RecuperarClaveUiState(
     val correo: String = "",
     val correoError: String? = null,

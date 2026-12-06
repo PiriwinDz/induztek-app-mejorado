@@ -8,8 +8,6 @@ enum class UserRole {
 
 enum class TecnicoTab {
     INICIO,
-    MEDICIONES,
-    EQUIPOS,
     PROTOCOLOS,
     PERFIL
 }
