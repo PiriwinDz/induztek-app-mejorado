@@ -107,7 +107,6 @@ Comandos comunes:
 - Servicios y excepción: `AU/service/ContactoValidador.java`, `CorreoService.java`, `RecuperacionClaveService.java`, `RutValidador.java` y `AU/exception/CorreoNoEnviadoException.java`.
 - `AU/model/Usuario.java` (campo `debeCambiarClave`).
 - Migraciones: `autenticacion/src/main/resources/db/migration/V4__crear_solicitudes_de_cuenta.sql` y `V5__agregar_cambio_de_clave_obligatorio.sql`. **Las dos van en M1:** si la V4 se sube después que la V5, Flyway no deja arrancar el servicio. Con la V4 se crea la tabla `solicitud_cuenta`, aunque se use recién en M2.
-- Modelo `AU/model/SolicitudCuenta.java`, que la V4 necesita para que `ddl-auto=validate` no falle (puede venir sin el resto de las solicitudes).
 - Pruebas: `ContactoValidadorTest`, `CorreoServiceTest`, `RecuperacionClaveServiceTest` y `RutValidadorTest`.
 
 **Archivos compartidos (aplicar solo esto):**
@@ -135,8 +134,8 @@ Comandos comunes:
 - Una empresa pide cuenta con `POST /auth/solicitudes`. Límites: 3 por hora por IP y 1 pendiente por RUT o correo; si se pasa, responde 429.
 - El supervisor lista las solicitudes (`GET /usuarios/solicitudes`), las aprueba creando el cliente con `idSolicitud` o las rechaza con motivo (`POST /usuarios/solicitudes/{id}/rechazar`). El rechazo envía un correo.
 
-**Archivos propios** (`SolicitudCuenta.java` y la V4 ya vienen de M1):
-- Modelos: `SolicitudCuentaCrearDTO.java`, `SolicitudCuentaDTO.java` y `RechazoSolicitudDTO.java`.
+**Archivos propios** (la migración V4 ya viene de M1):
+- Modelos: `AU/model/SolicitudCuenta.java`, `SolicitudCuentaCrearDTO.java`, `SolicitudCuentaDTO.java` y `RechazoSolicitudDTO.java`.
 - `AU/repository/SolicitudCuentaRepository.java`, `AU/service/SolicitudCuentaService.java` y `AU/exception/DemasiadasSolicitudesException.java`.
 - Pruebas: `SolicitudCuentaServiceTest`.
 
