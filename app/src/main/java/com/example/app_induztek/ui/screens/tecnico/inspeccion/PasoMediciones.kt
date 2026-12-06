@@ -106,7 +106,7 @@ private fun EntradaMedicion(
         mutableStateOf(ReglasMedicion.valor(equipo, campo))
     }
     val error = mostrarErrores && !ReglasMedicion.valido(campo, texto)
-    val teclado = if (campo == CampoMedicion.R_AISL) KeyboardType.Text else KeyboardType.Decimal
+    val teclado = KeyboardType.Decimal
 
     Column(
         modifier = modifier,

@@ -41,8 +41,12 @@ object ReglasMedicion {
         return n > UMBRAL_TEMPERATURA
     }
 
-    fun filtrar(campo: CampoMedicion, valor: String): String =
-        FiltrosEntrada.decimal(valor, campo.largo)
+    fun filtrar(campo: CampoMedicion, valor: String): String {
+        val texto = valor.trim()
+        val prefijo = if (campo == CampoMedicion.R_AISL) texto.firstOrNull()?.takeIf { it == '>' || it == '<' } else null
+        val numero = FiltrosEntrada.decimal(if (prefijo != null) texto.drop(1) else texto, campo.largo)
+        return if (prefijo != null) "$prefijo$numero" else numero
+    }
 
     fun valor(equipo: InspeccionEquipoEntity, campo: CampoMedicion): String = when (campo) {
         CampoMedicion.V_PRIM -> equipo.v_prim

@@ -1,5 +1,10 @@
 package com.example.app_induztek.ui.screens.tecnico.inspeccion
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,101 +38,42 @@ fun PasoEquipos(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
             style = MaterialTheme.typography.titleLarge
         )
 
-        if (!inspeccion.subestacion_nueva &&
-            inspeccion.id_instalacion_servidor != null &&
-            estado.equiposExistentes.isNotEmpty()
-        ) {
-            Text(
-                "Equipos registrados en esta subestación",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Column {
+        Text(
+            "Marca los equipos que revisarás hoy o agrega uno nuevo.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Column {
+            if (!inspeccion.subestacion_nueva && inspeccion.id_instalacion_servidor != null) {
                 estado.equiposExistentes.forEach { equipo ->
-                    key(equipo.id_equipo) {
+                    key("existente", equipo.id_equipo) {
                         val seleccionado = estado.equipos.firstOrNull {
                             !it.es_nuevo && it.id_equipo_servidor == equipo.id_equipo
                         }
-                        val marcado = seleccionado != null
-                        val habilitado = seleccionado == null ||
-                            !estado.equipoSoloLectura(seleccionado)
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .toggleable(
-                                    value = marcado,
-                                    enabled = habilitado,
-                                    role = Role.Checkbox,
-                                    onValueChange = {
-                                        viewModel.marcarEquipoExistente(equipo, it)
-                                    }
-                                )
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Checkbox(
-                                checked = marcado,
-                                onCheckedChange = null,
-                                enabled = habilitado
-                            )
-                            Text(
-                                "${equipo.tag} · ${estado.nombreTipo(equipo.id_tipo_equipo)} · ${equipo.marca}"
-                            )
-                        }
+                        FilaEquipo(
+                            titulo = "${equipo.tag} · ${estado.nombreTipo(equipo.id_tipo_equipo)} · ${equipo.marca}",
+                            detalle = "Serie: ${equipo.numero_serie} · Ya registrado",
+                            marcado = seleccionado != null,
+                            habilitado = seleccionado == null || !estado.equipoSoloLectura(seleccionado),
+                            error = seleccionado?.error,
+                            onCambio = { viewModel.marcarEquipoExistente(equipo, it) }
+                        )
                     }
                 }
             }
-        }
-
-        estado.equipos.forEach { equipo ->
-            key(equipo.id) {
-                val editable = !estado.equipoSoloLectura(equipo)
-                val tipo = estado.nombreTipo(equipo.id_tipo_equipo)
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            "${equipo.tag} · $tipo · ${equipo.marca} ${equipo.modelo}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text("Serie: ${equipo.numero_serie}")
-                        Text(
-                            if (equipo.es_nuevo) "Nuevo" else "Ya registrado",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        equipo.error?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (equipo.es_nuevo) {
-                                TextButton(
-                                    onClick = { viewModel.editarEquipo(equipo.id) },
-                                    enabled = editable
-                                ) {
-                                    Text("Editar")
-                                }
-                            }
-                            TextButton(
-                                onClick = {
-                                    val existente = estado.equiposExistentes.firstOrNull {
-                                        !equipo.es_nuevo && it.id_equipo == equipo.id_equipo_servidor
-                                    }
-                                    if (existente != null) {
-                                        viewModel.marcarEquipoExistente(existente, false)
-                                    } else {
-                                        viewModel.quitarEquipo(equipo.id)
-                                    }
-                                },
-                                enabled = editable
-                            ) {
-                                Text("Quitar")
-                            }
-                        }
-                    }
+            estado.equipos.filter { it.es_nuevo }.forEach { equipo ->
+                key("nuevo", equipo.id) {
+                    val editable = !estado.equipoSoloLectura(equipo)
+                    FilaEquipo(
+                        titulo = "${equipo.tag} · ${estado.nombreTipo(equipo.id_tipo_equipo)} · ${equipo.marca}",
+                        detalle = "Serie: ${equipo.numero_serie} · Nuevo",
+                        marcado = true,
+                        habilitado = editable,
+                        error = equipo.error,
+                        onCambio = { if (!it) viewModel.quitarEquipo(equipo.id) },
+                        onEditar = { viewModel.editarEquipo(equipo.id) }
+                    )
                 }
             }
         }
@@ -154,5 +100,44 @@ fun PasoEquipos(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
             soloIdentificacion = true,
             contexto = "Empresa: ${inspeccion.nombre_cliente}"
         )
+    }
+}
+
+@Composable
+private fun FilaEquipo(
+    titulo: String,
+    detalle: String,
+    marcado: Boolean,
+    habilitado: Boolean,
+    error: String?,
+    onCambio: (Boolean) -> Unit,
+    onEditar: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = marcado, enabled = habilitado, role = Role.Checkbox, onValueChange = onCambio)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Checkbox(checked = marcado, onCheckedChange = null, enabled = habilitado)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                detalle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
+        if (onEditar != null) {
+            IconButton(onClick = onEditar, enabled = habilitado) {
+                Icon(Icons.Default.Edit, contentDescription = "Editar equipo")
+            }
+        }
     }
 }

@@ -97,9 +97,9 @@ object ValidacionInstalaciones {
     }
 
     fun filtrarEquipo(campo: CampoEquipo, valor: String): String = when (campo) {
-        CampoEquipo.TAG -> FiltrosEntrada.codigo(valor, 40)
-        CampoEquipo.MARCA -> FiltrosEntrada.razonSocial(valor).take(40)
-        CampoEquipo.MODELO, CampoEquipo.SERIE -> FiltrosEntrada.codigo(valor, 40)
+        CampoEquipo.TAG -> FiltrosEntrada.codigo(valor, 20)
+        CampoEquipo.MARCA -> FiltrosEntrada.razonSocial(valor).take(25)
+        CampoEquipo.MODELO, CampoEquipo.SERIE -> FiltrosEntrada.codigo(valor, 25)
         CampoEquipo.ANIO -> FiltrosEntrada.soloDigitos(valor, 4)
         CampoEquipo.POTENCIA -> FiltrosEntrada.decimal(valor, 5)
         CampoEquipo.TENSION_PRIMARIA, CampoEquipo.TENSION_SECUNDARIA -> FiltrosEntrada.decimal(valor, 3)

@@ -102,6 +102,12 @@ fun TecnicoInicioScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextoSecundario
                 )
+                Text(
+                    text = "Toca una de tus empresas para registrar su inspección: subestación, equipos, mediciones, comentarios, ubicación y fotos. Funciona aunque no tengas señal.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextoSecundario,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         }
 
