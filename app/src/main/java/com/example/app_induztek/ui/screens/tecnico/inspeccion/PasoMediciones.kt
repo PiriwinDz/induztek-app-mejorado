@@ -65,7 +65,7 @@ fun PasoMediciones(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
                     }
                 }
             }
-            val tipo = estado.nombreTipo(equipo.id_tipo_equipo)
+            val tipo = estado.nombreTipo(equipo)
             Text(
                 "Equipo ${estado.equipoActual + 1} de ${estado.equipos.size} · ${equipo.tag} · $tipo",
                 style = MaterialTheme.typography.titleLarge

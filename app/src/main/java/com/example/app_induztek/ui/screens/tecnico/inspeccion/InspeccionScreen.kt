@@ -1,5 +1,7 @@
 package com.example.app_induztek.ui.screens.tecnico.inspeccion
 
+import com.example.app_induztek.data.local.entities.InspeccionEquipoEntity
+import com.example.app_induztek.ui.viewmodel.TIPO_EQUIPO_NUEVO
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +70,7 @@ fun InspeccionScreen(viewModel: InspeccionViewModel) {
     val textoPrincipal = when {
         paso == 7 && estado.modoCorreccion -> "Reintentar envío"
         paso == 7 -> "Finalizar inspección"
+        paso == 3 && estado.volverAResumen -> "Volver al resumen"
         paso == 3 && estado.equipoActual < estado.equipos.lastIndex -> "Siguiente equipo"
         else -> "Siguiente"
     }
@@ -193,3 +196,6 @@ internal fun ContenidoPaso(content: @Composable ColumnScope.() -> Unit) {
 
 internal fun InspeccionUiState.nombreTipo(idTipo: Int): String =
     tipos.firstOrNull { it.id_tipo_equipo == idTipo }?.nombre ?: "Tipo no disponible"
+
+internal fun InspeccionUiState.nombreTipo(equipo: InspeccionEquipoEntity): String =
+    equipo.tipo_nuevo?.takeIf { equipo.id_tipo_equipo == TIPO_EQUIPO_NUEVO } ?: nombreTipo(equipo.id_tipo_equipo)

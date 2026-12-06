@@ -66,7 +66,7 @@ fun PasoEquipos(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
                 key("nuevo", equipo.id) {
                     val editable = !estado.equipoSoloLectura(equipo)
                     FilaEquipo(
-                        titulo = "${equipo.tag} · ${estado.nombreTipo(equipo.id_tipo_equipo)} · ${equipo.marca}",
+                        titulo = "${equipo.tag} · ${estado.nombreTipo(equipo)} · ${equipo.marca}",
                         detalle = "Serie: ${equipo.numero_serie} · Nuevo",
                         marcado = true,
                         habilitado = editable,
@@ -98,6 +98,7 @@ fun PasoEquipos(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
             onCerrar = viewModel::cerrarFormEquipo,
             mostrarSelectorInstalacion = false,
             soloIdentificacion = true,
+            permitirTipoNuevo = true,
             contexto = "Empresa: ${inspeccion.nombre_cliente}"
         )
     }

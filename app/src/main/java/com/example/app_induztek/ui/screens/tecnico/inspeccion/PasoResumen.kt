@@ -1,5 +1,8 @@
 package com.example.app_induztek.ui.screens.tecnico.inspeccion
 
+import com.example.app_induztek.ui.screens.tecnico.RegistrarEquipoDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -50,9 +53,10 @@ fun PasoResumen(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
                 Text("Falta marcar la ubicación", color = MaterialTheme.colorScheme.error)
             }
         }
-        estado.equipos.forEach { equipo ->
+        estado.equipos.forEachIndexed { indice, equipo ->
             key(equipo.id) {
-                TarjetaResumen("${equipo.tag} · ${estado.nombreTipo(equipo.id_tipo_equipo)}") {
+                val editable = !estado.equipoSoloLectura(equipo)
+                TarjetaResumen("${equipo.tag} · ${estado.nombreTipo(equipo)}") {
                     if (ReglasMedicion.enAlerta(equipo)) {
                         Text("⚠ Con observación", color = AlertaNaranja)
                     }
@@ -62,12 +66,39 @@ fun PasoResumen(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
                     } else {
                         Text("Foto ✓", color = VerdeTecnico)
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (equipo.es_nuevo) {
+                            TextButton(onClick = { viewModel.editarEquipo(equipo.id) }, enabled = editable) {
+                                Text("Editar equipo")
+                            }
+                        }
+                        TextButton(onClick = { viewModel.editarMedicionesDesdeResumen(indice) }, enabled = editable) {
+                            Text("Editar mediciones")
+                        }
+                    }
                 }
             }
         }
         Text(
             "Al finalizar, la inspección queda guardada en el teléfono y se envía sola cuando haya señal.",
             style = MaterialTheme.typography.bodyMedium
+        )
+    }
+
+    if (estado.formEquipo.visible) {
+        RegistrarEquipoDialog(
+            estado = estado.formEquipo,
+            instalaciones = emptyList(),
+            tipos = estado.tipos,
+            onSeleccionarInstalacion = {},
+            onSeleccionarTipo = viewModel::elegirTipoEquipo,
+            onCambio = viewModel::onEquipoChange,
+            onGuardar = viewModel::guardarEquipo,
+            onCerrar = viewModel::cerrarFormEquipo,
+            mostrarSelectorInstalacion = false,
+            soloIdentificacion = true,
+            permitirTipoNuevo = true,
+            contexto = "Empresa: ${inspeccion.nombre_cliente}"
         )
     }
 }

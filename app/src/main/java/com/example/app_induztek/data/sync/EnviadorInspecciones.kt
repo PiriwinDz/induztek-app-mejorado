@@ -1,5 +1,6 @@
 package com.example.app_induztek.data.sync
 
+import com.example.app_induztek.ui.viewmodel.TIPO_EQUIPO_NUEVO
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
 import com.example.app_induztek.data.local.AppDatabase
@@ -101,8 +102,28 @@ class EnviadorInspecciones(
         if (!repository.actualizarDatosTecnico(i.id_tecnico)) return Paso.REINTENTAR
 
         var conErrores = false
-        for (equipo in dao.listaEquipos(i.id_inspeccion)) {
-            if (!equipo.es_nuevo || equipo.id_equipo_servidor != null) continue
+        for (original in dao.listaEquipos(i.id_inspeccion)) {
+            if (!original.es_nuevo || original.id_equipo_servidor != null) continue
+            var equipo = original
+            if (equipo.id_tipo_equipo == TIPO_EQUIPO_NUEVO) {
+                when (val t = remote.crearTipoEquipo(equipo.tipo_nuevo.orEmpty())) {
+                    is ApiResult.Success -> {
+                        db.tipoEquipoDao().upsertTiposEquipo(listOf(t.data.toEntity()))
+                        equipo = equipo.copy(id_tipo_equipo = t.data.id, tipo_nuevo = null)
+                        dao.actualizarEquipo(equipo)
+                    }
+                    is ApiResult.HttpError -> when {
+                        t.code == 401 -> return Paso.SALTAR
+                        t.code >= 500 -> return Paso.REINTENTAR
+                        else -> {
+                            dao.actualizarEquipo(equipo.copy(error = t.mensaje))
+                            conErrores = true
+                            continue
+                        }
+                    }
+                    is ApiResult.NetworkError -> return Paso.REINTENTAR
+                }
+            }
             when (val r = remote.crearEquipo(idInstalacion, solicitud(equipo))) {
                 is ApiResult.Success -> {
                     dao.actualizarEquipo(equipo.copy(id_equipo_servidor = r.data.idEquipo, error = null))

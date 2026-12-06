@@ -37,7 +37,7 @@ fun PasoComentarios(estado: InspeccionUiState, viewModel: InspeccionViewModel) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            "${equipo.tag} · ${estado.nombreTipo(equipo.id_tipo_equipo)}",
+                            "${equipo.tag} · ${estado.nombreTipo(equipo)}",
                             style = MaterialTheme.typography.titleMedium
                         )
                         if (ReglasMedicion.enAlerta(equipo)) {

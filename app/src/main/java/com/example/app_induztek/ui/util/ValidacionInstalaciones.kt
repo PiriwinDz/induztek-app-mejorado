@@ -97,6 +97,7 @@ object ValidacionInstalaciones {
     }
 
     fun filtrarEquipo(campo: CampoEquipo, valor: String): String = when (campo) {
+        CampoEquipo.TIPO_NUEVO -> valor.filter { it.isLetterOrDigit() || it == ' ' || it == '-' }.take(30)
         CampoEquipo.TAG -> FiltrosEntrada.codigo(valor, 20)
         CampoEquipo.MARCA -> FiltrosEntrada.razonSocial(valor).take(25)
         CampoEquipo.MODELO, CampoEquipo.SERIE -> FiltrosEntrada.codigo(valor, 25)

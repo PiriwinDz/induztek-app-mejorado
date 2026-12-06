@@ -1,5 +1,6 @@
 package com.example.app_induztek.data.remote
 
+import com.example.app_induztek.data.remote.dto.TipoEquipoCrearDto
 import com.example.app_induztek.data.remote.dto.FechaVisitaDto
 import com.example.app_induztek.data.remote.dto.TecnicoCrearDto
 import com.example.app_induztek.data.remote.dto.UsuarioCreadoDto
@@ -58,6 +59,9 @@ class RemoteDataSource(private val api: ApiService) {
         safeCall(respaldo = Unit) { api.cambiarClave(id, CambiarClaveRequestDto(claveActual, claveNueva)) }
 
     suspend fun tiposEquipo(): ApiResult<List<TipoEquipoDto>> = safeCall { api.tiposEquipo() }
+
+    suspend fun crearTipoEquipo(nombre: String): ApiResult<TipoEquipoDto> =
+        safeCall { api.crearTipoEquipo(TipoEquipoCrearDto(nombre)) }
 
     suspend fun instalacionesCliente(id: Int): ApiResult<List<InstalacionDto>> =
         safeCall { api.instalacionesCliente(id) }

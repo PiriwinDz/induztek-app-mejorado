@@ -46,7 +46,8 @@ data class InspeccionUiState(
     val erroresSubestacion: Map<CampoInstalacion, String> = emptyMap(),
     val mostrarErroresMedicion: Boolean = false,
     val errorPaso: String? = null,
-    val modoCorreccion: Boolean = false
+    val modoCorreccion: Boolean = false,
+    val volverAResumen: Boolean = false
 ) {
     val subestacionSoloLectura: Boolean
         get() = modoCorreccion && inspeccion?.id_instalacion_servidor != null && inspeccion.subestacion_nueva
@@ -149,6 +150,7 @@ class InspeccionViewModel(
     fun atras() = conInspeccion { i ->
         val ui = _estado.value
         when {
+            ui.volverAResumen -> mover(i, 7)
             ui.paso == 3 && ui.equipoActual > 0 -> mover(i, 3, ui.equipoActual - 1)
             ui.paso > 1 -> mover(i, ui.paso - 1)
             else -> cerrarInterno()
@@ -160,6 +162,12 @@ class InspeccionViewModel(
         if (ui.paso == 7) return@conInspeccion
 
         val equipos = inspecciones.listaEquipos(i.id_inspeccion)
+        if (ui.paso == 3 && ui.volverAResumen) {
+            val actual = equipos.getOrNull(ui.equipoActual)
+            if (actual == null || ReglasMedicion.completo(actual)) mover(i, 7)
+            else mover(i, 3, ui.equipoActual, Falla(ERROR_MEDICIONES))
+            return@conInspeccion
+        }
         if (ui.paso == 3) {
             val indice = ui.equipoActual.coerceAtMost(equipos.lastIndex.coerceAtLeast(0))
             val actual = equipos.getOrNull(indice)
@@ -285,6 +293,7 @@ class InspeccionViewModel(
                     idInstalacion = i.instalacionExistente(),
                     idTipoEquipo = equipo.id_tipo_equipo,
                     valores = mapOf(
+                        CampoEquipo.TIPO_NUEVO to equipo.tipo_nuevo.orEmpty(),
                         CampoEquipo.TAG to equipo.tag,
                         CampoEquipo.MARCA to equipo.marca,
                         CampoEquipo.MODELO to equipo.modelo,
@@ -368,18 +377,30 @@ class InspeccionViewModel(
             errores[CampoEquipo.SERIE] = "Esa serie ya está registrada en esta empresa"
         }
 
-        if (errores.isNotEmpty() || errorGeneral != null || idTipo == null) {
+        var idTipoFinal = idTipo
+        var tipoNuevo: String? = null
+        if (idTipo == TIPO_EQUIPO_NUEVO) {
+            val nombre = valores[CampoEquipo.TIPO_NUEVO].orEmpty().trim().replace(Regex("\\s+"), " ")
+            val existente = ui.tipos.firstOrNull { it.nombre.equals(nombre, ignoreCase = true) }
+            when {
+                nombre.length < 2 -> errores[CampoEquipo.TIPO_NUEVO] = "Escribe el tipo de equipo"
+                existente != null -> idTipoFinal = existente.id_tipo_equipo
+                else -> tipoNuevo = nombre
+            }
+        }
+
+        if (errores.isNotEmpty() || errorGeneral != null || idTipoFinal == null) {
             actualizarUi(i) { it.copy(formEquipo = form.copy(errores = errores, errorGeneral = errorGeneral)) }
             return@conInspeccion
         }
 
         if (!sigueAbierta(i)) return@conInspeccion
-        val dto = ValidacionInstalaciones.solicitudEquipo(idTipo, valores)
+        val dto = ValidacionInstalaciones.solicitudEquipo(idTipoFinal, valores)
         val base = anterior ?: InspeccionEquipoEntity(
             id_inspeccion = i.id_inspeccion,
             orden = siguienteOrden(equipos),
             es_nuevo = true,
-            id_tipo_equipo = idTipo,
+            id_tipo_equipo = idTipoFinal,
             tag = dto.tag,
             marca = dto.marca,
             modelo = dto.modelo,
@@ -397,11 +418,19 @@ class InspeccionViewModel(
             tension_secundaria_kv = dto.tensionSecundariaKv,
             corriente_nominal_a = dto.corrienteNominalA,
             observaciones_equipo = dto.observaciones.orEmpty(),
-            error = null
+            error = null,
+            tipo_nuevo = tipoNuevo
         )
         if (anterior == null) inspecciones.agregarEquipo(actualizado)
         else inspecciones.guardarEquipo(actualizado)
         actualizarUi(i) { it.sinFormulario().copy(errorPaso = null) }
+    }
+
+    fun editarMedicionesDesdeResumen(indice: Int) = conInspeccion { i ->
+        if (indice !in inspecciones.listaEquipos(i.id_inspeccion).indices) return@conInspeccion
+        actualizarUi(i) {
+            it.copy(paso = 3, equipoActual = indice, volverAResumen = true, mostrarErroresMedicion = false, errorPaso = null)
+        }
     }
 
     fun irAEquipo(indice: Int) = conInspeccion { i ->
@@ -553,7 +582,8 @@ class InspeccionViewModel(
                 paso = paso,
                 equipoActual = indice ?: it.equipoActual,
                 mostrarErroresMedicion = paso == 3 && falla != null,
-                errorPaso = falla?.mensaje
+                errorPaso = falla?.mensaje,
+                volverAResumen = it.volverAResumen && paso == 3
             )
         }
     }

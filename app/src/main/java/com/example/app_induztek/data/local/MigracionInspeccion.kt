@@ -81,3 +81,9 @@ val MIGRATION_8_9: Migration = object : Migration(8, 9) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_inspeccion_equipo_id_inspeccion` ON `inspeccion_equipo` (`id_inspeccion`)")
     }
 }
+
+val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `inspeccion_equipo` ADD COLUMN `tipo_nuevo` TEXT")
+    }
+}

@@ -65,6 +65,8 @@ data class TipoEquipoDto(
     val clasificacion: String
 )
 
+data class TipoEquipoCrearDto(val nombre: String)
+
 data class EquipoDto(
     val idEquipo: Int,
     val idInstalacion: Int,

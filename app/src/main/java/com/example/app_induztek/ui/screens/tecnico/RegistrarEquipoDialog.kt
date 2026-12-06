@@ -1,5 +1,7 @@
 package com.example.app_induztek.ui.screens.tecnico
 
+import androidx.compose.material.icons.filled.Category
+import com.example.app_induztek.ui.viewmodel.TIPO_EQUIPO_NUEVO
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +50,8 @@ fun RegistrarEquipoDialog(
     onCerrar: () -> Unit,
     mostrarSelectorInstalacion: Boolean = true,
     contexto: String? = null,
-    soloIdentificacion: Boolean = false
+    soloIdentificacion: Boolean = false,
+    permitirTipoNuevo: Boolean = false
 ) {
     if (!estado.visible) return
 
@@ -90,6 +93,23 @@ fun RegistrarEquipoDialog(
                             label = { Text(tipo.nombre) }
                         )
                     }
+                    if (permitirTipoNuevo) {
+                        FilterChip(
+                            selected = estado.idTipoEquipo == TIPO_EQUIPO_NUEVO,
+                            onClick = { onSeleccionarTipo(TIPO_EQUIPO_NUEVO) },
+                            label = { Text("Otro") }
+                        )
+                    }
+                }
+                if (permitirTipoNuevo && estado.idTipoEquipo == TIPO_EQUIPO_NUEVO) {
+                    CampoTextoInduztek(
+                        valor = estado.valores[CampoEquipo.TIPO_NUEVO].orEmpty(),
+                        onValorCambia = { onCambio(CampoEquipo.TIPO_NUEVO, it) },
+                        etiqueta = "Escribe el tipo de equipo",
+                        icono = Icons.Default.Category,
+                        ayuda = "Ejemplo: Reconectador. Quedará disponible para todos.",
+                        error = estado.errores[CampoEquipo.TIPO_NUEVO]
+                    )
                 }
                 CampoTextoInduztek(
                     valor = estado.valores[CampoEquipo.TAG].orEmpty(),

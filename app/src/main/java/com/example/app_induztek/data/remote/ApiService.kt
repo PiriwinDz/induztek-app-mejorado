@@ -1,5 +1,6 @@
 package com.example.app_induztek.data.remote
 
+import com.example.app_induztek.data.remote.dto.TipoEquipoCrearDto
 import com.example.app_induztek.data.remote.dto.FechaVisitaDto
 import com.example.app_induztek.data.remote.dto.AuthResponseDto
 import com.example.app_induztek.data.remote.dto.CambiarClaveRequestDto
@@ -70,6 +71,9 @@ interface ApiService {
 
     @GET("tipos-equipo")
     suspend fun tiposEquipo(): Response<List<TipoEquipoDto>>
+
+    @POST("tipos-equipo")
+    suspend fun crearTipoEquipo(@Body cuerpo: TipoEquipoCrearDto): Response<TipoEquipoDto>
 
     @GET("clientes/{id}/instalaciones")
     suspend fun instalacionesCliente(@Path("id") id: Int): Response<List<InstalacionDto>>

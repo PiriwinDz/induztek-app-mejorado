@@ -31,5 +31,6 @@ data class InspeccionEquipoEntity(
     val anio_fabricacion: Int? = null, val potencia_kva: Double? = null, val tension_primaria_kv: Double? = null,
     val tension_secundaria_kv: Double? = null, val corriente_nominal_a: Double? = null, val observaciones_equipo: String = "",
     val v_prim: String = "", val v_sec: String = "", val i_nom: String = "", val r_aisl: String = "", val t_aceite: String = "", val h_rel: String = "",
-    val comentario: String = "", val foto_path: String? = null, val id_protocolo_local: Int? = null, val error: String? = null
+    val comentario: String = "", val foto_path: String? = null, val id_protocolo_local: Int? = null, val error: String? = null,
+    val tipo_nuevo: String? = null
 )
