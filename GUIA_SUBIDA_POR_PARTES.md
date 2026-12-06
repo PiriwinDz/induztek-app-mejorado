@@ -6,10 +6,10 @@
 
 | Rol | App Android | Microservicios |
 |---|---|---|
-| **Destino** (donde se sube) | `josecontrerasss/APP_Induztek`, rama `main` (hoy en `541c0d6`) | `josecontrerasss/microservicios_induztek`, rama `main` (hoy en `34c3934`) |
-| **Fuente** (ya tiene TODO terminado; solo se usa como referencia) | `PiriwinDz/induztek-app-mejorado` (`main`, último commit) | `PiriwinDz/induztek-microservicios-mejorado` (`main`, último commit) |
+| **Destino: el ORIGINAL** (aquí se suben las partes) | https://github.com/josecontrerasss/APP_Induztek (rama `main`, hoy en `541c0d6`) | https://github.com/josecontrerasss/microservicios_induztek (rama `main`, hoy en `34c3934`) |
+| **Fuente: el MEJORADO** (de aquí se saca el código; no se sube nada aquí) | https://github.com/PiriwinDz/induztek-app-mejorado (`main`) | https://github.com/PiriwinDz/induztek-microservicios-mejorado (`main`) |
 
-Lo que hay que hacer es llevar el **destino** al mismo estado que la **fuente**, pero en partes. Al terminar la última parte, `git diff mejorado/main` debe quedar vacío, salvo los documentos que se decida no subir (ver 6).
+Lo que hay que hacer es llevar el **destino** al mismo estado que la **fuente**, pero en partes. Al terminar la última parte, `git diff mejorado/main` debe quedar vacío, salvo lo que no se sube: `docs/superpowers/`, este archivo de guía y `.idea/misc.xml`.
 
 ## 2. Reglas
 
