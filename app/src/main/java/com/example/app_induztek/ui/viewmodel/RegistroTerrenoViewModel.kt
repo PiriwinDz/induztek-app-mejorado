@@ -5,13 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.app_induztek.data.local.entities.InstalacionEntity
 import com.example.app_induztek.data.local.entities.TipoEquipoEntity
 import com.example.app_induztek.data.remote.dto.AsignacionDto
-import com.example.app_induztek.data.remote.dto.EquipoCrearDto
-import com.example.app_induztek.data.remote.dto.InstalacionCrearDto
 import com.example.app_induztek.data.repository.InduztekRepository
 import com.example.app_induztek.data.repository.ResultadoRemoto
 import com.example.app_induztek.di.SessionManager
 import com.example.app_induztek.di.UserMessages
-import com.example.app_induztek.ui.util.FiltrosEntrada
+import com.example.app_induztek.ui.util.ValidacionInstalaciones
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,22 +86,16 @@ class RegistroTerrenoViewModel(
     }
 
     fun onInstalacionChange(campo: CampoInstalacion, valor: String) {
-        val filtrado = when (campo) {
-            CampoInstalacion.CODIGO -> FiltrosEntrada.codigo(valor.uppercase())
-            CampoInstalacion.NOMBRE -> FiltrosEntrada.razonSocial(valor)
-            CampoInstalacion.UBICACION -> FiltrosEntrada.textoLibre(valor, 120)
-            CampoInstalacion.OBSERVACIONES -> FiltrosEntrada.textoLibre(valor, 200)
-        }
+        val texto = if (campo == CampoInstalacion.CODIGO) valor.uppercase() else valor
         val estado = _instalacionForm.value
-        _instalacionForm.value = estado.copy(valores = estado.valores + (campo to filtrado), errores = estado.errores - campo)
+        _instalacionForm.value = estado.copy(valores = estado.valores + (campo to texto), errores = estado.errores - campo)
     }
 
     fun guardarInstalacion() {
         val estado = _instalacionForm.value
         val usuario = session.user.value ?: return
         if (estado.guardando) return
-        val obligatorios = listOf(CampoInstalacion.CODIGO, CampoInstalacion.NOMBRE, CampoInstalacion.UBICACION)
-        val errores = obligatorios.filter { estado.valores[it].isNullOrBlank() }.associateWith { "Campo obligatorio" }
+        val errores = ValidacionInstalaciones.erroresInstalacion(estado.valores)
         val idCliente = estado.idCliente
         if (errores.isNotEmpty() || idCliente == null) {
             _instalacionForm.value = estado.copy(
@@ -112,19 +104,13 @@ class RegistroTerrenoViewModel(
             )
             return
         }
-        val solicitud = InstalacionCrearDto(
-            idCliente = idCliente,
-            codigo = estado.valores[CampoInstalacion.CODIGO].orEmpty().trim(),
-            nombre = estado.valores[CampoInstalacion.NOMBRE].orEmpty().trim(),
-            ubicacion = estado.valores[CampoInstalacion.UBICACION].orEmpty().trim(),
-            observacionesAcceso = estado.valores[CampoInstalacion.OBSERVACIONES]?.trim()?.ifBlank { null }
-        )
+        val solicitud = ValidacionInstalaciones.solicitudInstalacion(idCliente, estado.valores)
         viewModelScope.launch {
             _instalacionForm.value = estado.copy(guardando = true, errorGeneral = null)
             when (val resultado = repository.registrarInstalacion(usuario.id_usuario, solicitud)) {
                 is ResultadoRemoto.Exito -> {
                     _instalacionForm.value = InstalacionFormState()
-                    messages.confirmar("Instalación registrada\n${resultado.datos.codigo}")
+                    messages.confirmar("Subestación registrada\n${resultado.datos.codigo}")
                 }
                 is ResultadoRemoto.Error ->
                     _instalacionForm.value = _instalacionForm.value.copy(guardando = false, errorGeneral = resultado.mensaje)
@@ -149,56 +135,28 @@ class RegistroTerrenoViewModel(
     }
 
     fun onEquipoChange(campo: CampoEquipo, valor: String) {
-        val filtrado = when (campo) {
-            CampoEquipo.TAG -> FiltrosEntrada.codigo(valor, 40)
-            CampoEquipo.MARCA -> FiltrosEntrada.razonSocial(valor).take(40)
-            CampoEquipo.MODELO -> FiltrosEntrada.codigo(valor, 40)
-            CampoEquipo.SERIE -> FiltrosEntrada.codigo(valor, 40)
-            CampoEquipo.ANIO -> FiltrosEntrada.soloDigitos(valor, 4)
-            CampoEquipo.POTENCIA -> FiltrosEntrada.decimal(valor, 5)
-            CampoEquipo.TENSION_PRIMARIA -> FiltrosEntrada.decimal(valor, 3)
-            CampoEquipo.TENSION_SECUNDARIA -> FiltrosEntrada.decimal(valor, 3)
-            CampoEquipo.CORRIENTE -> FiltrosEntrada.decimal(valor, 4)
-            CampoEquipo.OBSERVACIONES -> FiltrosEntrada.textoLibre(valor, 200)
-        }
         val estado = _equipoForm.value
-        _equipoForm.value = estado.copy(valores = estado.valores + (campo to filtrado), errores = estado.errores - campo)
+        _equipoForm.value = estado.copy(valores = estado.valores + (campo to valor), errores = estado.errores - campo)
     }
 
     fun guardarEquipo() {
         val estado = _equipoForm.value
         if (estado.guardando) return
-        val obligatorios = listOf(CampoEquipo.TAG, CampoEquipo.MARCA, CampoEquipo.MODELO, CampoEquipo.SERIE)
-        val errores = obligatorios.filter { estado.valores[it].isNullOrBlank() }.associateWith { "Campo obligatorio" }.toMutableMap()
-        val anio = estado.valores[CampoEquipo.ANIO]?.toIntOrNull()
-        if (anio != null && anio !in 1950..2100) errores[CampoEquipo.ANIO] = "Año entre 1950 y 2100"
+        val errores = ValidacionInstalaciones.erroresEquipo(estado.valores)
         val idInstalacion = estado.idInstalacion
         val idTipo = estado.idTipoEquipo
         if (errores.isNotEmpty() || idInstalacion == null || idTipo == null) {
             _equipoForm.value = estado.copy(
                 errores = errores,
                 errorGeneral = when {
-                    idInstalacion == null -> "Elige la instalación"
+                    idInstalacion == null -> "Elige la subestación"
                     idTipo == null -> "Elige el tipo de equipo"
                     else -> null
                 }
             )
             return
         }
-        fun numero(campo: CampoEquipo) = estado.valores[campo]?.toDoubleOrNull()
-        val solicitud = EquipoCrearDto(
-            tag = estado.valores[CampoEquipo.TAG].orEmpty().trim(),
-            idTipoEquipo = idTipo,
-            marca = estado.valores[CampoEquipo.MARCA].orEmpty().trim(),
-            modelo = estado.valores[CampoEquipo.MODELO].orEmpty().trim(),
-            numeroSerie = estado.valores[CampoEquipo.SERIE].orEmpty().trim(),
-            anioFabricacion = anio,
-            potenciaKva = numero(CampoEquipo.POTENCIA),
-            tensionPrimariaKv = numero(CampoEquipo.TENSION_PRIMARIA),
-            tensionSecundariaKv = numero(CampoEquipo.TENSION_SECUNDARIA),
-            corrienteNominalA = numero(CampoEquipo.CORRIENTE),
-            observaciones = estado.valores[CampoEquipo.OBSERVACIONES]?.trim()?.ifBlank { null }
-        )
+        val solicitud = ValidacionInstalaciones.solicitudEquipo(idTipo, estado.valores)
         viewModelScope.launch {
             _equipoForm.value = estado.copy(guardando = true, errorGeneral = null)
             when (val resultado = repository.registrarEquipo(idInstalacion, solicitud)) {

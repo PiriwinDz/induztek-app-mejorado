@@ -62,12 +62,16 @@ class TecnicoViewModel(
         protocolos.filter { protocolo ->
             val cumpleFiltro = when (filtro) {
                 FiltroHistorial.TODOS -> true
-                FiltroHistorial.PENDIENTES -> !protocolo.sincronizado
-                FiltroHistorial.SINCRONIZADOS -> protocolo.sincronizado
+                FiltroHistorial.SIN_ENVIAR -> !protocolo.sincronizado
+                FiltroHistorial.EN_REVISION ->
+                    protocolo.sincronizado && protocolo.estado != "FORMALIZADO" && protocolo.estado != "ANULADO"
+                FiltroHistorial.APROBADOS -> protocolo.sincronizado && protocolo.estado == "FORMALIZADO"
+                FiltroHistorial.RECHAZADOS -> protocolo.sincronizado && protocolo.estado == "ANULADO"
             }
             val cumpleBusqueda = texto.isEmpty() ||
                 protocolo.numero.contains(texto, ignoreCase = true) ||
-                protocolo.observaciones.contains(texto, ignoreCase = true)
+                protocolo.observaciones.contains(texto, ignoreCase = true) ||
+                protocolo.motivo_rechazo.orEmpty().contains(texto, ignoreCase = true)
             cumpleFiltro && cumpleBusqueda
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -90,6 +94,15 @@ class TecnicoViewModel(
     fun onFiltroHistorialChange(filtro: FiltroHistorial) {
         _filtroHistorial.value = filtro
     }
+
+    fun refrescarEstados() {
+        val usuario = session.user.value ?: return
+        viewModelScope.launch {
+            repository.actualizarDatosTecnico(usuario.id_usuario)
+        }
+    }
+
+    suspend fun descargarFoto(url: String): ByteArray? = repository.descargarFoto(url)
 
     fun sincronizarProtocolos() {
         val usuario = session.user.value ?: return

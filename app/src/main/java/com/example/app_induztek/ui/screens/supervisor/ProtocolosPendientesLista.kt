@@ -17,14 +17,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
@@ -39,9 +46,11 @@ fun ProtocolosPendientesLista(
     nombreEmpresa: (Int?) -> String,
     nombreTecnico: (Int) -> String,
     onAprobar: (Int) -> Unit,
-    onRechazar: (Int) -> Unit,
+    onRechazar: (Int, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var idRechazo by rememberSaveable { mutableStateOf<Int?>(null) }
+
     if (pendientes.isEmpty()) {
         Column(
             modifier = modifier.fillMaxSize().padding(32.dp),
@@ -125,7 +134,7 @@ fun ProtocolosPendientesLista(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { onRechazar(p.idProtocolo) },
+                                onClick = { idRechazo = p.idProtocolo },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                             ) {
@@ -146,5 +155,41 @@ fun ProtocolosPendientesLista(
                 }
             }
         }
+    }
+
+    idRechazo?.let { id ->
+        var motivo by rememberSaveable(id) { mutableStateOf("") }
+        val motivoValidado = motivo.trim()
+        AlertDialog(
+            onDismissRequest = { idRechazo = null },
+            title = { Text("Rechazar protocolo") },
+            text = {
+                OutlinedTextField(
+                    value = motivo,
+                    onValueChange = { motivo = it.take(255) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Motivo del rechazo") },
+                    supportingText = { Text("${motivo.length}/255") },
+                    maxLines = 5
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRechazar(id, motivoValidado)
+                        idRechazo = null
+                    },
+                    enabled = motivoValidado.length >= 5,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Rechazar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { idRechazo = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }

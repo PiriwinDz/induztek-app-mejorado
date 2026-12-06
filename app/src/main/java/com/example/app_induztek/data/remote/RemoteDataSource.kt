@@ -1,28 +1,37 @@
 package com.example.app_induztek.data.remote
 
 import com.example.app_induztek.data.remote.dto.TecnicoCrearDto
-import com.example.app_induztek.data.remote.dto.TecnicoCreadoDto
+import com.example.app_induztek.data.remote.dto.UsuarioCreadoDto
 import com.example.app_induztek.data.remote.dto.AsignacionCrearDto
 import com.example.app_induztek.data.remote.dto.AsignacionDto
+import com.example.app_induztek.data.remote.dto.ContactoTecnicoDto
 import com.example.app_induztek.data.remote.dto.AuthResponseDto
+import com.example.app_induztek.data.remote.dto.ClienteCrearDto
 import com.example.app_induztek.data.remote.dto.EquipoCrearDto
 import com.example.app_induztek.data.remote.dto.InstalacionCrearDto
 import com.example.app_induztek.data.remote.dto.CambiarClaveRequestDto
 import com.example.app_induztek.data.remote.dto.EquipoDto
+import com.example.app_induztek.data.remote.dto.FotoRespuestaDto
 import com.example.app_induztek.data.remote.dto.InstalacionDto
 import com.example.app_induztek.data.remote.dto.LoginRequestDto
 import com.example.app_induztek.data.remote.dto.PerfilUpdateDto
 import com.example.app_induztek.data.remote.dto.ProtocoloDto
 import com.example.app_induztek.data.remote.dto.ProtocoloSyncDto
+import com.example.app_induztek.data.remote.dto.RechazoDto
 import com.example.app_induztek.data.remote.dto.RecuperarClaveRequestDto
-import com.example.app_induztek.data.remote.dto.RegistroRequestDto
 import com.example.app_induztek.data.remote.dto.RestablecerClaveRequestDto
 import com.example.app_induztek.data.remote.dto.SyncResponseDto
 import com.example.app_induztek.data.remote.dto.TipoEquipoDto
 import com.example.app_induztek.data.remote.dto.UsuarioDto
 import com.example.app_induztek.data.remote.dto.VisitaDto
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
@@ -31,9 +40,6 @@ class RemoteDataSource(private val api: ApiService) {
 
     suspend fun login(correo: String, password: String): ApiResult<AuthResponseDto> =
         safeCall { api.login(LoginRequestDto(correo, password)) }
-
-    suspend fun registro(request: RegistroRequestDto): ApiResult<UsuarioDto> =
-        safeCall { api.registro(request) }
 
     suspend fun recuperarClave(correo: String): ApiResult<Unit> =
         safeCall(respaldo = Unit) { api.recuperarClave(RecuperarClaveRequestDto(correo)) }
@@ -52,7 +58,8 @@ class RemoteDataSource(private val api: ApiService) {
     suspend fun instalacionesCliente(id: Int): ApiResult<List<InstalacionDto>> =
         safeCall { api.instalacionesCliente(id) }
 
-    suspend fun visitasCliente(id: Int): ApiResult<List<VisitaDto>> = safeCall { api.visitasCliente(id) }
+    suspend fun visitasCliente(id: Int): ApiResult<List<VisitaDto>> =
+        safeCall { api.visitasCliente(id) }
 
     suspend fun protocolosCliente(id: Int): ApiResult<List<ProtocoloDto>> =
         safeCall { api.protocolosCliente(id) }
@@ -77,7 +84,11 @@ class RemoteDataSource(private val api: ApiService) {
 
     suspend fun usuariosPorRol(rol: String): ApiResult<List<UsuarioDto>> = safeCall { api.usuariosPorRol(rol) }
 
-    suspend fun crearTecnico(request: TecnicoCrearDto): ApiResult<TecnicoCreadoDto> = safeCall { api.crearTecnico(request) }
+    suspend fun crearTecnico(request: TecnicoCrearDto): ApiResult<UsuarioCreadoDto> =
+        safeCall { api.crearTecnico(request) }
+
+    suspend fun crearCliente(request: ClienteCrearDto): ApiResult<UsuarioCreadoDto> =
+        safeCall(mensajeConflicto = "El RUT o el correo ya existen.") { api.crearCliente(request) }
 
     suspend fun asignaciones(): ApiResult<List<AsignacionDto>> = safeCall { api.asignaciones() }
 
@@ -96,13 +107,46 @@ class RemoteDataSource(private val api: ApiService) {
 
     suspend fun tecnicosCliente(id: Int): ApiResult<List<AsignacionDto>> = safeCall { api.tecnicosCliente(id) }
 
+    suspend fun contactoTecnico(id: Int): ApiResult<ContactoTecnicoDto> = safeCall { api.contactoTecnico(id) }
+
     suspend fun protocolosPendientes(): ApiResult<List<ProtocoloSyncDto>> = safeCall { api.protocolosPendientes() }
 
-    suspend fun revisarProtocolo(id: Int, aprobar: Boolean): ApiResult<ProtocoloDto> =
-        safeCall { if (aprobar) api.aprobarProtocolo(id) else api.rechazarProtocolo(id) }
+    suspend fun revisarProtocolo(id: Int, aprobar: Boolean, motivo: String?): ApiResult<ProtocoloDto> =
+        safeCall {
+            if (aprobar) api.aprobarProtocolo(id) else api.rechazarProtocolo(id, RechazoDto(motivo.orEmpty()))
+        }
+
+    suspend fun subirFoto(archivo: File): ApiResult<FotoRespuestaDto> = safeCall {
+        val mediaType = when (archivo.extension.lowercase()) {
+            "jpg", "jpeg" -> "image/jpeg"
+            else -> "image/png"
+        }
+        val parte = MultipartBody.Part.createFormData(
+            "archivo",
+            archivo.name,
+            archivo.asRequestBody(mediaType.toMediaType())
+        )
+        api.subirFoto(parte)
+    }
+
+    suspend fun descargarFoto(url: String): ByteArray? {
+        val ruta = url.removePrefix("/api/")
+        if (!ruta.startsWith("protocolos/fotos/")) return null
+        return withContext(Dispatchers.IO) {
+            try {
+                when (val resultado = safeCall { api.descargarFoto(ruta) }) {
+                    is ApiResult.Success -> resultado.data.use { it.bytes() }
+                    else -> null
+                }
+            } catch (e: IOException) {
+                null
+            }
+        }
+    }
 
     private suspend fun <T : Any> safeCall(
         respaldo: T? = null,
+        mensajeConflicto: String? = null,
         call: suspend () -> Response<T>
     ): ApiResult<T> {
         return try {
@@ -115,7 +159,7 @@ class RemoteDataSource(private val api: ApiService) {
                     else -> ApiResult.HttpError(respuesta.code(), "Respuesta vacía del servidor.")
                 }
             } else {
-                ApiResult.HttpError(respuesta.code(), mensajeDeError(respuesta))
+                ApiResult.HttpError(respuesta.code(), mensajeDeError(respuesta, mensajeConflicto))
             }
         } catch (e: IOException) {
             ApiResult.NetworkError(e)
@@ -128,7 +172,7 @@ class RemoteDataSource(private val api: ApiService) {
         }
     }
 
-    private fun mensajeDeError(respuesta: Response<*>): String {
+    private fun mensajeDeError(respuesta: Response<*>, mensajeConflicto: String?): String {
         val cuerpo = try {
             respuesta.errorBody()?.string()
         } catch (e: Exception) {
@@ -147,6 +191,7 @@ class RemoteDataSource(private val api: ApiService) {
             val mensaje = json?.optString("mensaje").orEmpty()
             if (mensaje.isNotBlank()) return mensaje
         }
+        if (respuesta.code() == 409 && mensajeConflicto != null) return mensajeConflicto
         val mensaje = respuesta.message()
         return if (mensaje.isBlank()) "Error HTTP ${respuesta.code()}" else mensaje
     }

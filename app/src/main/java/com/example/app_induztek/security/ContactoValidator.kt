@@ -3,6 +3,7 @@ package com.example.app_induztek.security
 object ContactoValidator {
 
     private val FORMATO_CORREO = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$")
+    private val SIGNOS_RAZON_SOCIAL = setOf(' ', '.', ',', '&', '-', '\'')
 
     fun correoValido(correo: String): Boolean {
         val limpio = correo.trim()
@@ -15,6 +16,20 @@ object ContactoValidator {
     fun nombreValido(nombre: String): Boolean {
         val limpio = nombre.trim()
         return limpio.length in 2..30 && limpio.all { it.isLetter() }
+    }
+
+    fun razonSocialValida(texto: String): Boolean {
+        val limpio = texto.trim()
+        return limpio.length in 2..150 &&
+            limpio.all { it.isLetterOrDigit() || it in SIGNOS_RAZON_SOCIAL } &&
+            limpio.any { it.isLetter() }
+    }
+
+    fun nombreCompletoValido(texto: String): Boolean {
+        val limpio = texto.trim()
+        return limpio.length in 2..60 &&
+            limpio.all { it.isLetter() || it == ' ' } &&
+            limpio.any { it.isLetter() }
     }
 
     fun telefonoValido(telefono: String): Boolean {

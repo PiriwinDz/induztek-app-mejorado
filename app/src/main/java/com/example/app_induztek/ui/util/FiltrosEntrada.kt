@@ -4,14 +4,14 @@ object FiltrosEntrada {
 
     const val MAX_CORREO = 100
     const val MAX_CLAVE = 30
-    const val MAX_RAZON_SOCIAL = 100
+    const val MAX_RAZON_SOCIAL = 150
     const val MAX_NOMBRE_PERSONA = 60
     const val MAX_TEXTO_CORTO = 60
     const val MAX_TELEFONO = 15
     const val MAX_RUT = 12
     const val MAX_CODIGO = 30
 
-    private val SIGNOS_RAZON_SOCIAL = setOf(' ', '.', ',', '&', '-')
+    private val SIGNOS_RAZON_SOCIAL = setOf(' ', '.', ',', '&', '-', '\'')
     private val SIGNOS_CODIGO = setOf('-', '_', ' ', '.', '/')
 
     fun soloDigitos(valor: String, maximo: Int): String = valor.filter { it.isDigit() }.take(maximo)

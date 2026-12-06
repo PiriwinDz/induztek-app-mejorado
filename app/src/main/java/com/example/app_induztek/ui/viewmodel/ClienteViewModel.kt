@@ -1,5 +1,6 @@
 package com.example.app_induztek.ui.viewmodel
 
+import com.example.app_induztek.data.remote.dto.ContactoTecnicoDto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.app_induztek.data.local.entities.EquipoEntity
@@ -33,6 +34,11 @@ data class CertificadoData(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
+data class TecnicosAsignados(
+    val tecnicos: List<ContactoTecnicoDto> = emptyList(),
+    val mensaje: String? = null
+)
+
 class ClienteViewModel(
     private val repository: InduztekRepository,
     private val session: SessionManager,
@@ -105,17 +111,19 @@ class ClienteViewModel(
     private val _certificadoPendiente = MutableStateFlow<CertificadoData?>(null)
     val certificadoPendiente: StateFlow<CertificadoData?> = _certificadoPendiente.asStateFlow()
 
-    private val _tecnicosAsignados = MutableStateFlow<String?>(null)
-    val tecnicosAsignados: StateFlow<String?> = _tecnicosAsignados.asStateFlow()
+    private val _tecnicosAsignados = MutableStateFlow<TecnicosAsignados?>(null)
+    val tecnicosAsignados: StateFlow<TecnicosAsignados?> = _tecnicosAsignados.asStateFlow()
 
     init {
         viewModelScope.launch {
             session.user.collect { user ->
                 if (user != null && session.role.value == UserRole.CLIENTE) {
                     _tecnicosAsignados.value = when (val resultado = repository.tecnicosAsignados(user.id_usuario)) {
-                        is ResultadoRemoto.Exito ->
-                            resultado.datos.joinToString(", ") { it.nombreTecnico }.ifBlank { "Sin técnico asignado aún" }
-                        is ResultadoRemoto.Error -> "No disponible sin conexión"
+                        is ResultadoRemoto.Exito -> TecnicosAsignados(
+                            tecnicos = resultado.datos,
+                            mensaje = if (resultado.datos.isEmpty()) "Sin técnico asignado aún" else null
+                        )
+                        is ResultadoRemoto.Error -> TecnicosAsignados(mensaje = "No disponible sin conexión")
                     }
                 }
                 if (user == null) {
@@ -145,6 +153,8 @@ class ClienteViewModel(
         _selectedProtocoloDetalle.value = null
         _detalleProtocolo.value = null
     }
+
+    suspend fun descargarFoto(url: String): ByteArray? = repository.descargarFoto(url)
 
     private suspend fun cargarDatosProtocolo(protocolo: ProtocoloEntity): CertificadoData {
         val equipo = repository.getEquipoById(protocolo.id_equipo).first()

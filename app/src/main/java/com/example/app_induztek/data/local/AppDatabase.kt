@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
         ProtocoloEntity::class,
         MedicionEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -355,6 +355,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE protocolos ADD COLUMN foto_url TEXT")
+                db.execSQL("ALTER TABLE protocolos ADD COLUMN motivo_rechazo TEXT")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: run {
@@ -363,7 +370,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "induztek_database.db"
                     )
-                        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                        .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                         .build()
                     INSTANCE = instance
                     scope.launch { instance.ensureSeeded() }

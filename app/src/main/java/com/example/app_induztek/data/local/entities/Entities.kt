@@ -118,7 +118,9 @@ data class ProtocoloEntity(
     val estado: String = "REGISTRADO_TERRENO",
     val resultado: String = "APROBADO",
     val sincronizado: Boolean = false,
-    val fotoPath: String? = null
+    val fotoPath: String? = null,
+    val foto_url: String? = null,
+    val motivo_rechazo: String? = null
 )
 
 @Entity(

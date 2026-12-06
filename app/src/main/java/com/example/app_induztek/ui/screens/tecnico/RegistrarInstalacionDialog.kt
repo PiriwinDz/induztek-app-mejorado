@@ -1,6 +1,7 @@
 package com.example.app_induztek.ui.screens.tecnico
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,7 +23,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Box
 import com.example.app_induztek.ui.components.BotonPrincipalInduztek
 import com.example.app_induztek.ui.components.CampoTextoInduztek
 import com.example.app_induztek.ui.components.MensajeError
@@ -36,43 +36,49 @@ fun RegistrarInstalacionDialog(
     onSeleccionarEmpresa: (Int) -> Unit,
     onCambio: (CampoInstalacion, String) -> Unit,
     onGuardar: () -> Unit,
-    onCerrar: () -> Unit
+    onCerrar: () -> Unit,
+    mostrarSelectorEmpresa: Boolean = true,
+    contexto: String? = null
 ) {
     if (!estado.visible) return
 
     AlertDialog(
         onDismissRequest = onCerrar,
-        title = { Text("Registrar instalación") },
+        title = { Text("Registrar subestación") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Empresa", style = MaterialTheme.typography.labelLarge)
-                if (estado.cargandoEmpresas) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        estado.empresas.forEach { empresa ->
-                            FilterChip(
-                                selected = empresa.idCliente == estado.idCliente,
-                                onClick = { onSeleccionarEmpresa(empresa.idCliente) },
-                                label = { Text(empresa.nombreCliente) }
-                            )
+                if (mostrarSelectorEmpresa) {
+                    Text("Empresa", style = MaterialTheme.typography.labelLarge)
+                    if (estado.cargandoEmpresas) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            estado.empresas.forEach { empresa ->
+                                FilterChip(
+                                    selected = empresa.idCliente == estado.idCliente,
+                                    onClick = { onSeleccionarEmpresa(empresa.idCliente) },
+                                    label = { Text(empresa.nombreCliente) }
+                                )
+                            }
                         }
                     }
+                } else if (contexto != null) {
+                    Text(contexto, style = MaterialTheme.typography.labelLarge)
                 }
                 CampoTextoInduztek(
                     valor = estado.valores[CampoInstalacion.CODIGO].orEmpty(),
                     onValorCambia = { onCambio(CampoInstalacion.CODIGO, it) },
-                    etiqueta = "Código (ej: SE-MX-01)",
+                    etiqueta = "Código de la subestación",
                     icono = Icons.Default.Tag,
                     error = estado.errores[CampoInstalacion.CODIGO]
                 )
                 CampoTextoInduztek(
                     valor = estado.valores[CampoInstalacion.NOMBRE].orEmpty(),
                     onValorCambia = { onCambio(CampoInstalacion.NOMBRE, it) },
-                    etiqueta = "Nombre de la instalación",
+                    etiqueta = "Nombre de la subestación",
                     icono = Icons.Default.Factory,
                     error = estado.errores[CampoInstalacion.NOMBRE]
                 )

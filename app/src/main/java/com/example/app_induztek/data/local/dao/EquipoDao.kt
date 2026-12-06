@@ -24,6 +24,16 @@ interface EquipoDao {
     @Query("SELECT * FROM equipos WHERE id_equipo = :id LIMIT 1")
     fun getEquipoById(id: Int): Flow<EquipoEntity?>
 
+    @Query("SELECT id_equipo FROM equipos WHERE id_instalacion IN (:idsInstalacion)")
+    suspend fun getIdsEquiposByInstalaciones(idsInstalacion: List<Int>): List<Int>
+
+    @Query("""
+        DELETE FROM equipos
+        WHERE id_equipo IN (:ids)
+        AND id_equipo NOT IN (SELECT id_equipo FROM protocolos WHERE sincronizado = 0)
+    """)
+    suspend fun borrarEquiposSinPendientes(ids: List<Int>)
+
     @Upsert
     suspend fun upsertEquipos(equipos: List<EquipoEntity>)
 

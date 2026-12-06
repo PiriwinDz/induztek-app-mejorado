@@ -68,8 +68,8 @@ fun TecnicoBottomNav(
             )
         )
         NavigationBarItem(
-            selected = selectedTab == TecnicoTab.SINCRONIZAR,
-            onClick = { onTabSelected(TecnicoTab.SINCRONIZAR) },
+            selected = selectedTab == TecnicoTab.PROTOCOLOS,
+            onClick = { onTabSelected(TecnicoTab.PROTOCOLOS) },
             icon = {
                 if (pendientesSyncCount > 0) {
                     BadgedBox(
@@ -79,23 +79,23 @@ fun TecnicoBottomNav(
                             }
                         }
                     ) {
-                        Icon(Icons.Default.Sync, contentDescription = "Sincronizar")
+                        Icon(Icons.Default.Description, contentDescription = "Protocolos")
                     }
                 } else {
-                    Icon(Icons.Default.Sync, contentDescription = "Sincronizar")
+                    Icon(Icons.Default.Description, contentDescription = "Protocolos")
                 }
             },
-            label = { Text("Sincronizar") },
+            label = { Text("Protocolos") },
             colors = NavigationBarItemDefaults.colors(
                 indicatorColor = VerdeFondo,
                 selectedIconColor = VerdeTecnico
             )
         )
         NavigationBarItem(
-            selected = selectedTab == TecnicoTab.MAS,
-            onClick = { onTabSelected(TecnicoTab.MAS) },
-            icon = { Icon(Icons.Default.MoreHoriz, contentDescription = "Más") },
-            label = { Text("Más") },
+            selected = selectedTab == TecnicoTab.PERFIL,
+            onClick = { onTabSelected(TecnicoTab.PERFIL) },
+            icon = { Icon(Icons.Default.Person, contentDescription = "Perfil") },
+            label = { Text("Perfil") },
             colors = NavigationBarItemDefaults.colors(
                 indicatorColor = VerdeFondo,
                 selectedIconColor = VerdeTecnico

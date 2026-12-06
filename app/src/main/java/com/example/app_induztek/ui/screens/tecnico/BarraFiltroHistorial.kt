@@ -1,10 +1,12 @@
 package com.example.app_induztek.ui.screens.tecnico
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -41,7 +43,7 @@ fun BarraFiltroHistorial(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(8.dp),
-            placeholder = { Text("Buscar por número u observación") },
+            placeholder = { Text("Número, observación o motivo") },
             leadingIcon = {
                 Icon(imageVector = Icons.Default.Search, contentDescription = null)
             },
@@ -53,7 +55,10 @@ fun BarraFiltroHistorial(
                 }
             }
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FiltroHistorial.entries.forEach { opcion ->
                 val selected = filtro == opcion
                 FilterChip(
@@ -79,6 +84,8 @@ fun BarraFiltroHistorial(
 
 private fun etiquetaFiltro(filtro: FiltroHistorial): String = when (filtro) {
     FiltroHistorial.TODOS -> "Todos"
-    FiltroHistorial.PENDIENTES -> "Pendientes"
-    FiltroHistorial.SINCRONIZADOS -> "Sincronizados"
+    FiltroHistorial.SIN_ENVIAR -> "Sin enviar"
+    FiltroHistorial.EN_REVISION -> "En revisión"
+    FiltroHistorial.APROBADOS -> "Aprobados"
+    FiltroHistorial.RECHAZADOS -> "Rechazados"
 }

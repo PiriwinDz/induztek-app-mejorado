@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.app_induztek.data.local.entities.ProtocoloEntity
+import com.example.app_induztek.ui.components.FotoProtocolo
 import com.example.app_induztek.ui.viewmodel.ClienteViewModel
 
 private val VerdeInduztek = Color(0xFF1B5E20)
@@ -66,6 +67,7 @@ fun ProtocoloDetalleDialog(
     val medicionesDelProtocolo = detalle?.mediciones.orEmpty()
 
     val isFormalizado = protocolo.estado == "FORMALIZADO"
+    val isRechazado = protocolo.estado == "ANULADO"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -138,7 +140,11 @@ fun ProtocoloDetalleDialog(
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isFormalizado) Color(0xFFE8F5E9) else ContenedorAmbar
+                        color = when {
+                            isFormalizado -> Color(0xFFE8F5E9)
+                            isRechazado -> MaterialTheme.colorScheme.errorContainer
+                            else -> ContenedorAmbar
+                        }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -147,17 +153,39 @@ fun ProtocoloDetalleDialog(
                             Icon(
                                 imageVector = if (isFormalizado) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = if (isFormalizado) VerdeMedio else AlertaNaranja,
+                                tint = when {
+                                    isFormalizado -> VerdeMedio
+                                    isRechazado -> MaterialTheme.colorScheme.onErrorContainer
+                                    else -> AlertaNaranja
+                                },
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isFormalizado) "FORMALIZADO / APROBADO" else "PENDIENTE DE FORMALIZACIÓN",
+                                text = when {
+                                    isFormalizado -> "FORMALIZADO / APROBADO"
+                                    isRechazado -> "RECHAZADO"
+                                    else -> "PENDIENTE DE FORMALIZACIÓN"
+                                },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isFormalizado) VerdeMedio else Color(0xFF8A6508)
+                                color = when {
+                                    isFormalizado -> VerdeMedio
+                                    isRechazado -> MaterialTheme.colorScheme.onErrorContainer
+                                    else -> Color(0xFF8A6508)
+                                }
                             )
                         }
+                    }
+                }
+
+                if (isRechazado) {
+                    protocolo.motivo_rechazo?.takeIf { it.isNotBlank() }?.let { motivo ->
+                        Text(
+                            text = "Motivo del rechazo: $motivo",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
 
@@ -253,6 +281,19 @@ fun ProtocoloDetalleDialog(
                     }
                 }
 
+                if (!protocolo.foto_url.isNullOrBlank() || !protocolo.fotoPath.isNullOrBlank()) {
+                    Text(
+                        text = "Evidencia fotográfica",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FotoProtocolo(
+                        fotoLocal = protocolo.fotoPath,
+                        fotoUrl = protocolo.foto_url,
+                        descargar = viewModel::descargarFoto
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Button(
@@ -260,6 +301,7 @@ fun ProtocoloDetalleDialog(
                         viewModel.descargarCertificado(protocolo)
                         onDismiss()
                     },
+                    enabled = !isRechazado,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = VerdeInduztek)
@@ -303,4 +345,3 @@ private fun DetalleRow(label: String, value: String) {
         )
     }
 }
-

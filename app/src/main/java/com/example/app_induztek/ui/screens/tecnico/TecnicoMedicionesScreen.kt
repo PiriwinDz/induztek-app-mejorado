@@ -313,7 +313,7 @@ fun TecnicoMedicionScreen(
                     }
 
                     Text(
-                        text = "La foto se guarda en el almacenamiento interno del dispositivo y queda asociada al protocolo.",
+                        text = "La foto queda guardada en el teléfono y se sube al servidor al sincronizar el protocolo.",
                         fontSize = 12.sp,
                         color = TextoSecundario
                     )

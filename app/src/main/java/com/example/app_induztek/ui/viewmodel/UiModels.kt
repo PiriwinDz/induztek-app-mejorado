@@ -10,14 +10,16 @@ enum class TecnicoTab {
     INICIO,
     MEDICIONES,
     EQUIPOS,
-    SINCRONIZAR,
-    MAS
+    PROTOCOLOS,
+    PERFIL
 }
 
 enum class FiltroHistorial {
     TODOS,
-    PENDIENTES,
-    SINCRONIZADOS
+    SIN_ENVIAR,
+    EN_REVISION,
+    APROBADOS,
+    RECHAZADOS
 }
 
 enum class ClienteTab {

@@ -11,17 +11,6 @@ data class AuthResponseDto(
     val usuario: UsuarioDto
 )
 
-data class RegistroRequestDto(
-    val rut: String,
-    val nombre: String,
-    val correo: String,
-    val telefono: String?,
-    val password: String,
-    val giro: String? = null,
-    val contactoNombre: String? = null,
-    val contactoCargo: String? = null
-)
-
 data class RecuperarClaveRequestDto(
     val correo: String
 )
@@ -114,9 +103,14 @@ data class ProtocoloDto(
     val estado: String?,
     val resultado: String,
     val sincronizado: Boolean?,
-    val fotoPath: String?,
-    val idCliente: Int? = null
+    val fotoUrl: String?,
+    val idCliente: Int? = null,
+    val motivoRechazo: String? = null
 )
+
+data class RechazoDto(val motivo: String)
+
+data class FotoRespuestaDto(val url: String)
 
 data class MedicionDto(
     val idMedicion: Int,
@@ -139,6 +133,13 @@ data class SyncResponseDto(
     val rechazados: List<String>?
 )
 
+data class ContactoTecnicoDto(
+    val idUsuario: Int,
+    val nombre: String,
+    val correo: String,
+    val telefono: String?
+)
+
 data class AsignacionDto(
     val idAsignacion: Int,
     val idCliente: Int,
@@ -156,9 +157,20 @@ data class TecnicoCrearDto(
     val correo: String
 )
 
-data class TecnicoCreadoDto(
-    val tecnico: UsuarioDto,
-    val claveTemporal: String
+data class ClienteCrearDto(
+    val rut: String,
+    val razonSocial: String,
+    val giro: String?,
+    val contactoNombre: String?,
+    val contactoCargo: String?,
+    val telefono: String,
+    val correo: String
+)
+
+data class UsuarioCreadoDto(
+    val usuario: UsuarioDto,
+    val correoEnviado: Boolean,
+    val claveTemporal: String?
 )
 
 data class AsignacionCrearDto(

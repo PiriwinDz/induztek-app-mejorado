@@ -25,6 +25,36 @@ interface InstalacionDao {
     @Query("SELECT * FROM instalaciones WHERE id_instalacion = :id LIMIT 1")
     fun getInstalacionById(id: Int): Flow<InstalacionEntity?>
 
+    @Query("SELECT id_instalacion FROM instalaciones WHERE id_usuario_cliente = :clienteId")
+    suspend fun getIdsInstalacionesByCliente(clienteId: Int): List<Int>
+
+    @Query("""
+        SELECT DISTINCT v.id_instalacion FROM visitas v
+        WHERE v.id_tecnico = :tecnicoId
+        AND NOT EXISTS (
+            SELECT 1 FROM visitas otra
+            WHERE otra.id_instalacion = v.id_instalacion
+            AND (otra.id_tecnico IS NULL OR otra.id_tecnico != :tecnicoId)
+        )
+    """)
+    suspend fun getIdsInstalacionesExclusivasDeTecnico(tecnicoId: Int): List<Int>
+
+    @Query("""
+        DELETE FROM instalaciones
+        WHERE id_instalacion IN (:ids)
+        AND id_instalacion NOT IN (
+            SELECT e.id_instalacion FROM equipos e
+            INNER JOIN protocolos p ON p.id_equipo = e.id_equipo
+            WHERE p.sincronizado = 0
+        )
+        AND id_instalacion NOT IN (
+            SELECT v.id_instalacion FROM visitas v
+            INNER JOIN protocolos p ON p.id_visita = v.id_visita
+            WHERE p.sincronizado = 0
+        )
+    """)
+    suspend fun borrarInstalacionesSinPendientes(ids: List<Int>)
+
     @Upsert
     suspend fun upsertInstalaciones(instalaciones: List<InstalacionEntity>)
 

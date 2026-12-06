@@ -20,8 +20,9 @@ abstract class ProtocoloDao {
         SELECT p.* FROM protocolos p
         INNER JOIN equipos e ON p.id_equipo = e.id_equipo
         INNER JOIN instalaciones i ON e.id_instalacion = i.id_instalacion
-        WHERE i.id_usuario_cliente = :clienteId 
-        AND p.estado NOT IN ('BORRADOR', 'ANULADO')
+        WHERE i.id_usuario_cliente = :clienteId
+        AND p.estado != 'BORRADOR'
+        AND (p.estado != 'ANULADO' OR p.sincronizado = 1)
         ORDER BY p.id_protocolo DESC
     """)
     abstract fun getProtocolosByCliente(clienteId: Int): Flow<List<ProtocoloEntity>>
@@ -41,11 +42,17 @@ abstract class ProtocoloDao {
     @Update
     abstract suspend fun updateProtocolo(protocolo: ProtocoloEntity): Int
 
+    @Query("UPDATE protocolos SET foto_url = :url WHERE id_protocolo = :id")
+    abstract suspend fun actualizarFotoUrl(id: Int, url: String)
+
     @Query("SELECT * FROM protocolos WHERE sincronizado = 0 AND id_usuario_registra = :tecnicoId ORDER BY id_protocolo ASC")
     abstract suspend fun getPendientesByTecnico(tecnicoId: Int): List<ProtocoloEntity>
 
     @Query("SELECT * FROM protocolos WHERE numero = :numero LIMIT 1")
     abstract suspend fun getPorNumero(numero: String): ProtocoloEntity?
+
+    @Query("DELETE FROM protocolos WHERE sincronizado = 1 AND id_usuario_registra = :tecnicoId AND numero NOT IN (:numerosServidor)")
+    abstract suspend fun borrarSincronizadosAusentes(tecnicoId: Int, numerosServidor: List<String>): Int
 
     @Query("UPDATE protocolos SET sincronizado = 1 WHERE numero IN (:numeros)")
     abstract suspend fun marcarSincronizados(numeros: List<String>): Int

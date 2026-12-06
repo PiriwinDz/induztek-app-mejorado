@@ -85,7 +85,9 @@ fun ProtocoloDto.toEntity(idLocal: Int): ProtocoloEntity = ProtocoloEntity(
     estado = estado ?: "REGISTRADO_TERRENO",
     resultado = resultado,
     sincronizado = true,
-    fotoPath = fotoPath
+    fotoPath = null,
+    foto_url = fotoUrl,
+    motivo_rechazo = motivoRechazo
 )
 
 fun MedicionDto.toEntity(idProtocoloLocal: Int): MedicionEntity = MedicionEntity(
@@ -112,7 +114,8 @@ fun ProtocoloEntity.toDto(): ProtocoloDto = ProtocoloDto(
     estado = estado,
     resultado = resultado,
     sincronizado = sincronizado,
-    fotoPath = fotoPath
+    fotoUrl = foto_url,
+    motivoRechazo = motivo_rechazo
 )
 
 fun MedicionEntity.toDto(): MedicionDto = MedicionDto(

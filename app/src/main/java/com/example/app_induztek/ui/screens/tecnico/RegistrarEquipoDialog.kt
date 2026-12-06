@@ -45,7 +45,9 @@ fun RegistrarEquipoDialog(
     onSeleccionarTipo: (Int) -> Unit,
     onCambio: (CampoEquipo, String) -> Unit,
     onGuardar: () -> Unit,
-    onCerrar: () -> Unit
+    onCerrar: () -> Unit,
+    mostrarSelectorInstalacion: Boolean = true,
+    contexto: String? = null
 ) {
     if (!estado.visible) return
 
@@ -57,22 +59,26 @@ fun RegistrarEquipoDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Instalación", style = MaterialTheme.typography.labelLarge)
-                if (instalaciones.isEmpty()) {
-                    Text(
-                        "No tienes instalaciones asignadas",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        instalaciones.forEach { instalacion ->
-                            FilterChip(
-                                selected = instalacion.id_instalacion == estado.idInstalacion,
-                                onClick = { onSeleccionarInstalacion(instalacion.id_instalacion) },
-                                label = { Text(instalacion.codigo) }
-                            )
+                if (mostrarSelectorInstalacion) {
+                    Text("Subestación", style = MaterialTheme.typography.labelLarge)
+                    if (instalaciones.isEmpty()) {
+                        Text(
+                            "No tienes subestaciones asignadas",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            instalaciones.forEach { instalacion ->
+                                FilterChip(
+                                    selected = instalacion.id_instalacion == estado.idInstalacion,
+                                    onClick = { onSeleccionarInstalacion(instalacion.id_instalacion) },
+                                    label = { Text(instalacion.codigo) }
+                                )
+                            }
                         }
                     }
+                } else if (contexto != null) {
+                    Text(contexto, style = MaterialTheme.typography.labelLarge)
                 }
                 Text("Tipo de equipo", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

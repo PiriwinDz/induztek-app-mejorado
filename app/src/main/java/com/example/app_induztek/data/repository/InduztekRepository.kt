@@ -1,8 +1,8 @@
 package com.example.app_induztek.data.repository
 
-import com.example.app_induztek.data.remote.dto.TecnicoCrearDto
-import com.example.app_induztek.data.remote.dto.TecnicoCreadoDto
+import com.example.app_induztek.data.remote.dto.ContactoTecnicoDto
 import android.database.sqlite.SQLiteConstraintException
+import androidx.room.withTransaction
 import com.example.app_induztek.data.local.AppDatabase
 import com.example.app_induztek.data.local.entities.EquipoEntity
 import com.example.app_induztek.data.local.entities.InstalacionEntity
@@ -10,26 +10,32 @@ import com.example.app_induztek.data.local.entities.MedicionEntity
 import com.example.app_induztek.data.local.entities.ProtocoloEntity
 import com.example.app_induztek.data.local.entities.TipoEquipoEntity
 import com.example.app_induztek.data.local.entities.UsuarioEntity
+import com.example.app_induztek.data.local.entities.VisitaEntity
+import com.example.app_induztek.data.remote.ApiResult
+import com.example.app_induztek.data.remote.RemoteDataSource
+import com.example.app_induztek.data.remote.TokenStore
 import com.example.app_induztek.data.remote.dto.AsignacionCrearDto
 import com.example.app_induztek.data.remote.dto.AsignacionDto
+import com.example.app_induztek.data.remote.dto.ClienteCrearDto
 import com.example.app_induztek.data.remote.dto.EquipoCrearDto
 import com.example.app_induztek.data.remote.dto.EquipoDto
 import com.example.app_induztek.data.remote.dto.InstalacionCrearDto
 import com.example.app_induztek.data.remote.dto.InstalacionDto
-import com.example.app_induztek.data.remote.ApiResult
-import com.example.app_induztek.data.remote.RemoteDataSource
-import com.example.app_induztek.data.remote.TokenStore
 import com.example.app_induztek.data.remote.dto.PerfilUpdateDto
 import com.example.app_induztek.data.remote.dto.ProtocoloDto
 import com.example.app_induztek.data.remote.dto.ProtocoloSyncDto
-import com.example.app_induztek.data.remote.dto.RegistroRequestDto
+import com.example.app_induztek.data.remote.dto.TecnicoCrearDto
+import com.example.app_induztek.data.remote.dto.TipoEquipoDto
+import com.example.app_induztek.data.remote.dto.UsuarioCreadoDto
 import com.example.app_induztek.data.remote.dto.UsuarioDto
 import com.example.app_induztek.data.remote.toDto
 import com.example.app_induztek.data.remote.toEntity
 import com.example.app_induztek.security.PasswordHasher
 import com.example.app_induztek.security.PasswordPolicy
-import com.example.app_induztek.security.RutValidator
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 class InduztekRepository(
     private val database: AppDatabase,
@@ -73,36 +79,6 @@ class InduztekRepository(
         tokenStore.restaurar(usuario.id_usuario)
         val rol = usuarioDao.getRolCodigoByUsuario(usuario.id_usuario) ?: ROL_TECNICO
         return ResultadoLogin.Exito(usuario, rol, sinConexion = true)
-    }
-
-    suspend fun getRolId(codigo: String): Int? = rolDao.getRolIdPorCodigo(codigo)
-
-    suspend fun registrarCliente(cliente: UsuarioEntity, passwordPlano: String): ResultadoRegistro {
-        if (!PasswordPolicy.evaluar(passwordPlano).valida) {
-            return ResultadoRegistro.Error("La contraseña no cumple los requisitos.")
-        }
-        if (!RutValidator.esValido(cliente.rut)) {
-            return ResultadoRegistro.Error("RUT inválido.")
-        }
-        val solicitud = RegistroRequestDto(
-            rut = RutValidator.formatear(cliente.rut),
-            nombre = cliente.nombre,
-            correo = cliente.correo.trim().lowercase().replace(" ", ""),
-            telefono = cliente.telefono.ifBlank { null },
-            password = passwordPlano
-        )
-        return when (val resultado = remote.registro(solicitud)) {
-            is ApiResult.Success -> {
-                val usuario = guardarUsuarioRemoto(resultado.data, passwordPlano)
-                ResultadoRegistro.Exito(usuario.id_usuario.toLong())
-            }
-            is ApiResult.HttpError -> when {
-                resultado.code == 409 -> ResultadoRegistro.RutOCorreoDuplicado
-                resultado.code >= 500 -> ResultadoRegistro.Error(MENSAJE_SIN_CONEXION)
-                else -> ResultadoRegistro.Error(resultado.mensaje)
-            }
-            is ApiResult.NetworkError -> ResultadoRegistro.Error(MENSAJE_SIN_CONEXION)
-        }
     }
 
     suspend fun solicitarRecuperacionClave(correo: String): ResultadoRecuperacion {
@@ -223,7 +199,35 @@ class InduztekRepository(
         val pendientes = protocoloDao.getPendientesByTecnico(tecnicoId)
         if (pendientes.isEmpty()) return ResultadoSync.NadaPendiente
         if (tokenStore.token == null) return ResultadoSync.SesionExpirada
-        val lote = pendientes.map { protocolo ->
+        val rechazados = mutableListOf<String>()
+        val enviables = mutableListOf<ProtocoloEntity>()
+        for (protocolo in pendientes) {
+            val ruta = protocolo.fotoPath
+            if (protocolo.foto_url != null || ruta.isNullOrBlank()) {
+                enviables.add(protocolo)
+                continue
+            }
+            val archivo = File(ruta)
+            if (!withContext(Dispatchers.IO) { archivo.isFile }) {
+                enviables.add(protocolo)
+                continue
+            }
+            when (val resultado = remote.subirFoto(archivo)) {
+                is ApiResult.Success -> {
+                    val url = resultado.data.url
+                    protocoloDao.actualizarFotoUrl(protocolo.id_protocolo, url)
+                    enviables.add(protocolo.copy(foto_url = url))
+                }
+                is ApiResult.HttpError -> when {
+                    resultado.code == 401 -> return ResultadoSync.SesionExpirada
+                    resultado.code >= 500 -> return ResultadoSync.SinConexion
+                    else -> rechazados.add("${protocolo.numero}: no se pudo subir la foto (${resultado.mensaje})")
+                }
+                is ApiResult.NetworkError -> return ResultadoSync.SinConexion
+            }
+        }
+        if (enviables.isEmpty()) return ResultadoSync.Exito(0, rechazados)
+        val lote = enviables.map { protocolo ->
             ProtocoloSyncDto(
                 protocolo = protocolo.toDto(),
                 mediciones = medicionDao.getMedicionesDeProtocolo(protocolo.id_protocolo).map { it.toDto() }
@@ -233,7 +237,7 @@ class InduztekRepository(
             is ApiResult.Success -> {
                 val aceptados = resultado.data.aceptados.orEmpty()
                 if (aceptados.isNotEmpty()) protocoloDao.marcarSincronizados(aceptados)
-                ResultadoSync.Exito(aceptados.size, resultado.data.rechazados.orEmpty())
+                ResultadoSync.Exito(aceptados.size, rechazados + resultado.data.rechazados.orEmpty())
             }
             is ApiResult.HttpError -> when {
                 resultado.code == 401 -> ResultadoSync.SesionExpirada
@@ -251,7 +255,11 @@ class InduztekRepository(
 
     suspend fun usuariosPorRol(rol: String): ResultadoRemoto<List<UsuarioDto>> = remote.usuariosPorRol(rol).comoResultado()
 
-    suspend fun crearTecnico(datos: TecnicoCrearDto): ResultadoRemoto<TecnicoCreadoDto> = remote.crearTecnico(datos).comoResultado()
+    suspend fun crearTecnico(datos: TecnicoCrearDto): ResultadoRemoto<UsuarioCreadoDto> =
+        remote.crearTecnico(datos).comoResultado()
+
+    suspend fun crearCliente(datos: ClienteCrearDto): ResultadoRemoto<UsuarioCreadoDto> =
+        remote.crearCliente(datos).comoResultado()
 
     suspend fun asignaciones(): ResultadoRemoto<List<AsignacionDto>> = remote.asignaciones().comoResultado()
 
@@ -265,26 +273,51 @@ class InduztekRepository(
     suspend fun empresasAsignadas(idTecnico: Int): ResultadoRemoto<List<AsignacionDto>> =
         remote.empresasTecnico(idTecnico).comoResultado()
 
+    suspend fun instalacionesDeEmpresa(idCliente: Int): ResultadoRemoto<List<InstalacionDto>> =
+        remote.instalacionesCliente(idCliente).comoResultado()
+
+    suspend fun equiposDeInstalacion(idInstalacion: Int): ResultadoRemoto<List<EquipoDto>> =
+        remote.equiposInstalacion(idInstalacion).comoResultado()
+
+    suspend fun tiposEquipoRemotos(): ResultadoRemoto<List<TipoEquipoDto>> =
+        remote.tiposEquipo().comoResultado()
+
+    suspend fun crearInstalacion(solicitud: InstalacionCrearDto): ResultadoRemoto<InstalacionDto> =
+        remote.crearInstalacion(solicitud).comoResultado()
+
+    suspend fun crearEquipo(idInstalacion: Int, solicitud: EquipoCrearDto): ResultadoRemoto<EquipoDto> =
+        remote.crearEquipo(idInstalacion, solicitud).comoResultado()
+
     suspend fun registrarInstalacion(idTecnico: Int, solicitud: InstalacionCrearDto): ResultadoRemoto<InstalacionDto> {
-        val resultado = remote.crearInstalacion(solicitud).comoResultado()
+        val resultado = crearInstalacion(solicitud)
         if (resultado is ResultadoRemoto.Exito) actualizarDatosTecnico(idTecnico)
         return resultado
     }
 
     suspend fun registrarEquipo(idInstalacion: Int, solicitud: EquipoCrearDto): ResultadoRemoto<EquipoDto> {
-        val resultado = remote.crearEquipo(idInstalacion, solicitud).comoResultado()
+        val resultado = crearEquipo(idInstalacion, solicitud)
         if (resultado is ResultadoRemoto.Exito) equipoDao.upsertEquipos(listOf(resultado.datos.toEntity()))
         return resultado
     }
 
-    suspend fun tecnicosAsignados(idCliente: Int): ResultadoRemoto<List<AsignacionDto>> =
-        remote.tecnicosCliente(idCliente).comoResultado()
+    suspend fun tecnicosAsignados(idCliente: Int): ResultadoRemoto<List<ContactoTecnicoDto>> =
+        when (val asignaciones = remote.tecnicosCliente(idCliente).comoResultado()) {
+            is ResultadoRemoto.Exito -> ResultadoRemoto.Exito(
+                asignaciones.datos.map { asignacion ->
+                    remote.contactoTecnico(asignacion.idTecnico).datos()
+                        ?: ContactoTecnicoDto(asignacion.idTecnico, asignacion.nombreTecnico, "", null)
+                }
+            )
+            is ResultadoRemoto.Error -> asignaciones
+        }
 
     suspend fun protocolosPendientes(): ResultadoRemoto<List<ProtocoloSyncDto>> =
         remote.protocolosPendientes().comoResultado()
 
-    suspend fun revisarProtocolo(id: Int, aprobar: Boolean): ResultadoRemoto<ProtocoloDto> =
-        remote.revisarProtocolo(id, aprobar).comoResultado()
+    suspend fun revisarProtocolo(id: Int, aprobar: Boolean, motivo: String?): ResultadoRemoto<ProtocoloDto> =
+        remote.revisarProtocolo(id, aprobar, motivo).comoResultado()
+
+    suspend fun descargarFoto(url: String): ByteArray? = remote.descargarFoto(url)
 
     suspend fun actualizarDatosTecnico(idTecnico: Int) {
         if (tokenStore.token == null) return
@@ -322,37 +355,90 @@ class InduztekRepository(
 
     private suspend fun descargarDatosCliente(idCliente: Int) {
         val instalaciones = remote.instalacionesCliente(idCliente).datos() ?: return
-        instalacionDao.upsertInstalaciones(instalaciones.map { it.toEntity() })
-        instalaciones.forEach { instalacion ->
-            remote.equiposInstalacion(instalacion.idInstalacion).datos()
-                ?.let { equipos -> equipoDao.upsertEquipos(equipos.map { it.toEntity() }) }
-        }
-        remote.visitasCliente(idCliente).datos()?.let { visitas ->
-            visitaDao.upsertVisitas(visitas.map { visita ->
-                val tecnicoLocal = visita.idTecnico?.takeIf { usuarioDao.getUsuarioPorId(it) != null }
-                visita.toEntity().copy(id_tecnico = tecnicoLocal)
-            })
+        val equiposPorInstalacion = instalaciones.mapNotNull { instalacion ->
+            val id = instalacion.idInstalacion
+            remote.equiposInstalacion(id).datos()?.let { id to it }
+        }.toMap()
+        val visitas = remote.visitasCliente(idCliente).datos()
+        val equipos = equiposPorInstalacion.values.flatten()
+        val idsVigentes = instalaciones.mapTo(mutableSetOf()) { it.idInstalacion }
+        equipos.mapTo(idsVigentes) { it.idInstalacion }
+        visitas?.mapTo(idsVigentes) { it.idInstalacion }
+
+        database.withTransaction {
+            val obsoletas = instalacionDao.getIdsInstalacionesByCliente(idCliente).filterNot { it in idsVigentes }
+            instalacionDao.upsertInstalaciones(instalaciones.map { it.toEntity() })
+            conciliarEquipos(equiposPorInstalacion.keys + obsoletas, equipos)
+            if (visitas != null) {
+                val visitasLocales = visitas.map { visita ->
+                    val tecnicoLocal = visita.idTecnico?.takeIf { usuarioDao.getUsuarioPorId(it) != null }
+                    visita.toEntity().copy(id_tecnico = tecnicoLocal)
+                }
+                conciliarVisitas(visitaDao.getIdsVisitasByCliente(idCliente), visitasLocales)
+            }
+            obsoletas.chunked(MAX_IDS_SQL).forEach { instalacionDao.borrarInstalacionesSinPendientes(it) }
         }
         remote.protocolosCliente(idCliente).datos()?.let { guardarProtocolosRemotos(it) }
     }
 
     private suspend fun descargarDatosTecnico(idTecnico: Int) {
         val instalaciones = remote.instalacionesTecnico(idTecnico).datos() ?: return
-        asegurarClientesLocales(instalaciones.map { it.idUsuarioCliente }.distinct())
-        instalacionDao.upsertInstalaciones(instalaciones.map { it.toEntity() })
-        remote.equiposTecnico(idTecnico).datos()?.let { equipos -> equipoDao.upsertEquipos(equipos.map { it.toEntity() }) }
-        remote.visitasTecnico(idTecnico).datos()?.let { visitas -> visitaDao.upsertVisitas(visitas.map { it.toEntity() }) }
-        remote.protocolosTecnico(idTecnico).datos()?.let { guardarProtocolosRemotos(it) }
+        val equipos = remote.equiposTecnico(idTecnico).datos()
+        val visitas = remote.visitasTecnico(idTecnico).datos()
+        val idsInstalaciones = instalaciones.mapTo(mutableSetOf()) { it.idInstalacion }
+        val idsVigentes = idsInstalaciones.toMutableSet()
+        equipos?.mapTo(idsVigentes) { it.idInstalacion }
+        visitas?.mapTo(idsVigentes) { it.idInstalacion }
+
+        database.withTransaction {
+            val obsoletas = instalacionDao.getIdsInstalacionesExclusivasDeTecnico(idTecnico)
+                .filterNot { it in idsVigentes }
+            asegurarClientesLocales(instalaciones.map { it.idUsuarioCliente }.distinct())
+            instalacionDao.upsertInstalaciones(instalaciones.map { it.toEntity() })
+            if (equipos != null) {
+                conciliarEquipos(idsInstalaciones + obsoletas, equipos)
+            }
+            if (visitas != null) {
+                conciliarVisitas(visitaDao.getIdsVisitasByTecnico(idTecnico), visitas.map { it.toEntity() })
+            }
+            obsoletas.chunked(MAX_IDS_SQL).forEach { instalacionDao.borrarInstalacionesSinPendientes(it) }
+        }
+        remote.protocolosTecnico(idTecnico).datos()?.let { protocolos ->
+            guardarProtocolosRemotos(protocolos)
+            protocoloDao.borrarSincronizadosAusentes(idTecnico, protocolos.map { it.numero })
+        }
+    }
+
+    private suspend fun conciliarEquipos(idsInstalacion: Collection<Int>, equipos: List<EquipoDto>) {
+        val idsVigentes = equipos.mapTo(mutableSetOf()) { it.idEquipo }
+        idsInstalacion.chunked(MAX_IDS_SQL).forEach { lote ->
+            equipoDao.getIdsEquiposByInstalaciones(lote)
+                .filterNot { it in idsVigentes }
+                .chunked(MAX_IDS_SQL)
+                .forEach { equipoDao.borrarEquiposSinPendientes(it) }
+        }
+        equipoDao.upsertEquipos(equipos.map { it.toEntity() })
+    }
+
+    private suspend fun conciliarVisitas(idsLocales: List<Int>, visitas: List<VisitaEntity>) {
+        val idsVigentes = visitas.mapTo(mutableSetOf()) { it.id_visita }
+        idsLocales.filterNot { it in idsVigentes }
+            .chunked(MAX_IDS_SQL)
+            .forEach { visitaDao.borrarVisitasSinPendientes(it) }
+        visitaDao.upsertVisitas(visitas)
     }
 
     private suspend fun guardarProtocolosRemotos(protocolos: List<ProtocoloDto>) {
         protocolos.forEach { protocolo ->
             val local = protocoloDao.getPorNumero(protocolo.numero)
             if (local != null) {
-                val estado = protocolo.estado ?: local.estado
-                if (!local.sincronizado || local.estado != estado) {
-                    protocoloDao.updateProtocolo(local.copy(sincronizado = true, estado = estado))
-                }
+                val actualizado = local.copy(
+                    sincronizado = true,
+                    estado = protocolo.estado ?: local.estado,
+                    foto_url = protocolo.fotoUrl,
+                    motivo_rechazo = protocolo.motivoRechazo
+                )
+                if (actualizado != local) protocoloDao.updateProtocolo(actualizado)
                 return@forEach
             }
             val detalle = remote.detalleProtocolo(protocolo.idProtocolo).datos() ?: return@forEach
@@ -408,6 +494,7 @@ class InduztekRepository(
     private fun <T> ApiResult<T>.datos(): T? = (this as? ApiResult.Success)?.data
 
     companion object {
+        private const val MAX_IDS_SQL = 900
         const val ROL_CLIENTE = "CLIENTE"
         const val ROL_TECNICO = "TECNICO"
         const val ROL_SUPERVISOR = "SUPERVISOR"
